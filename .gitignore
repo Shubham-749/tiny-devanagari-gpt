@@ -12,6 +12,7 @@ hindi/data/processed/*
 nepali/data/raw/*
 nepali/data/processed/*
 !**/.gitkeep
+!**/*.py
 
 .DS_Store
 .venv/

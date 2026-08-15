@@ -1,0 +1,7 @@
+requests
+beautifulsoup4
+datasets
+sentencepiece
+torch
+tqdm
+regex
