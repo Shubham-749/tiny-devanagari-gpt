@@ -23,6 +23,7 @@ from bs4 import BeautifulSoup
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from text_utils import content_hash, is_mostly_devanagari, normalize_unicode, word_char_stats
+from http_utils import get_with_retry
 
 BASE_URL = "https://www.setopati.com"
 HEADERS = {
@@ -31,7 +32,7 @@ HEADERS = {
         "contact: shubhampaliwal3202@gmail.com)"
     )
 }
-REQUEST_DELAY_SECONDS = 1.5
+REQUEST_DELAY_SECONDS = 0.8
 ARTICLE_LINK_RE = re.compile(r"https://www\.setopati\.com/([a-z-]+(?:/[a-z-]+)?)/(\d+)$")
 
 # Nepali/Devanagari script is used by Setopati, but "Devanagari" here covers
@@ -56,7 +57,7 @@ DEFAULT_CATEGORIES = [
 
 def discover_categories(session: requests.Session) -> list[str]:
     """Extract category slugs from article links on the homepage."""
-    resp = session.get(BASE_URL + "/", headers=HEADERS, timeout=20)
+    resp = get_with_retry(session, BASE_URL + "/", headers=HEADERS, timeout=20)
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
     cats = set()
@@ -70,7 +71,7 @@ def discover_categories(session: requests.Session) -> list[str]:
 def article_links_for_category(session: requests.Session, category: str, page: int) -> list[str]:
     """Return article URLs listed on one page of a category's listing."""
     url = f"{BASE_URL}/{category}"
-    resp = session.get(url, params={"page": page} if page > 1 else {}, headers=HEADERS, timeout=20)
+    resp = get_with_retry(session, url, params={"page": page} if page > 1 else {}, headers=HEADERS, timeout=20)
     if resp.status_code != 200:
         return []
     soup = BeautifulSoup(resp.text, "html.parser")
@@ -83,7 +84,7 @@ def article_links_for_category(session: requests.Session, category: str, page: i
 
 def fetch_article(session: requests.Session, url: str) -> str | None:
     """Fetch an article page and extract its clean body text."""
-    resp = session.get(url, headers=HEADERS, timeout=20)
+    resp = get_with_retry(session, url, headers=HEADERS, timeout=20)
     if resp.status_code != 200:
         return None
     soup = BeautifulSoup(resp.text, "html.parser")
@@ -111,6 +112,7 @@ def crawl(pages_per_category: int, out_dir: Path, categories: list[str]) -> None
 
     with open(manifest_path, "a", encoding="utf-8") as manifest:
         for category in categories:
+            consecutive_stale_pages = 0
             for page in range(1, pages_per_category + 1):
                 try:
                     links = article_links_for_category(session, category, page)
@@ -122,9 +124,10 @@ def crawl(pages_per_category: int, out_dir: Path, categories: list[str]) -> None
                 if not links:
                     break  # ran out of pages for this category
 
-                for url in links:
-                    if url in seen_urls:
-                        continue
+                new_links = [u for u in links if u not in seen_urls]
+                accepted_before_page = accepted
+
+                for url in new_links:
                     seen_urls.add(url)
 
                     try:
@@ -153,6 +156,17 @@ def crawl(pages_per_category: int, out_dir: Path, categories: list[str]) -> None
                     accepted += 1
                     if accepted % 25 == 0:
                         print(f"[progress] accepted={accepted} (category={category}, page={page})")
+
+                # A "stale" page yields zero newly-accepted documents (either
+                # every link was already seen, or the "new" ones all failed
+                # the quality filter). See scrape_prabhatkhabar.py for why
+                # this early-stop exists.
+                if accepted == accepted_before_page:
+                    consecutive_stale_pages += 1
+                    if consecutive_stale_pages >= 5:
+                        break
+                else:
+                    consecutive_stale_pages = 0
 
     print(f"Done. accepted={accepted} -> {out_dir}")
 

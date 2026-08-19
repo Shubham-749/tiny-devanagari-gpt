@@ -12,7 +12,7 @@ pretrained tokenizers, no `nn.Transformer*` / HuggingFace model classes).
 | Tier | Higher-resource | Lower-resource (allowed list) |
 | Script | Devanagari | Devanagari |
 | Params | ~25M | ~25M |
-| Target pretraining tokens | ~500M | ~500M (see [`nepali/data/processed/stats.md`](nepali/data/processed/stats.md) for actual count if the target isn't reached) |
+| Pretraining tokens (actual, tokenizer-measured) | 490.3M (21.81% manual) | 545.3M (21.69% manual) |
 
 Model H and Model L do not share data, tokenizer, vocabulary, or weights.
 
@@ -45,10 +45,14 @@ Datasets, tokenized corpora, and model checkpoints are hosted on Google Drive (n
 
 ## Reproduction steps
 
-_To be filled in as each phase lands (data pipeline → tokenizer → training → eval)._
+Phase 1 (data collection, cleaning, splits, tokenizers): see [`report/phase1_report.md`](report/phase1_report.md) §8
+for the full command sequence, or run the manual scrapers under `hindi/data/raw/` / `nepali/data/raw/`,
+then `scripts/process_fineweb_parquet.py`, `scripts/build_corpus.py`, and `scripts/train_tokenizer.py` in that order.
+
+Phase 2/3 steps will be added here as those phases land.
 
 ## Phase status
 
-- [ ] Phase 1 — Data collection & tokenizer construction (due 19 Aug 2026)
+- [x] Phase 1 — Data collection & tokenizer construction (due 19 Aug 2026) — see [`report/phase1_report.md`](report/phase1_report.md)
 - [ ] Phase 2 — Model implementation, pretraining, evaluation (due 5 Sep 2026)
 - [ ] Phase 3 — Reasoning finetuning, attention analysis, final report (due 16 Sep 2026)

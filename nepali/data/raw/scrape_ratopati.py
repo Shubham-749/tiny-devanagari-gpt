@@ -25,6 +25,7 @@ from bs4 import BeautifulSoup
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from text_utils import content_hash, is_mostly_devanagari, normalize_unicode, word_char_stats
+from http_utils import get_with_retry
 
 BASE_URL = "https://www.ratopati.com/story"
 HEADERS = {
@@ -38,7 +39,7 @@ CRAWL_DELAY_SECONDS = 20  # robots.txt: Crawl-delay: 20
 
 def fetch_article(session: requests.Session, story_id: int) -> dict | None:
     """Fetch a Ratopati story by ID (follows the redirect to the slugged URL)."""
-    resp = session.get(f"{BASE_URL}/{story_id}", headers=HEADERS, timeout=20)
+    resp = get_with_retry(session, f"{BASE_URL}/{story_id}", headers=HEADERS, timeout=20)
     if resp.status_code != 200:
         return None
 

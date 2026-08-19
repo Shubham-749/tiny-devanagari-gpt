@@ -13,13 +13,21 @@ Expects, under --raw-dir, one subdirectory per source:
   - public sources: `<source>/*.jsonl` shard files with a `text` field
     (as written by download_public_corpus.py).
 
-Writes to --out-dir:
-  - train.txt / val.txt / test.txt: one document per line-delimited block,
-    separated by a blank line, ready for tokenizer training / model input.
-  - docs.jsonl: every kept document with its source/origin/split, for
+Writes to --out-dir, kept in three clearly separate subfolders rather than
+one merged blob -- so the manual-vs-public split (and the required >=20%
+manual floor) is something you can literally point at in a folder listing,
+not just a number buried in a stats file:
+  - manual/    -- only manually-collected docs (train/val/test.txt + stats.md)
+  - public/    -- only downloaded public-corpus docs (same layout)
+  - combined/  -- the union of both (this is what tokenizer training /
+                  Phase 2 pretraining actually consumes)
+  - docs.jsonl -- every kept document with its source/origin/split, for
     provenance and re-splitting later without re-scraping.
-  - stats.md: corpus statistics report (sizes, sources, manual fraction)
-    for the Phase 1 report.
+  - stats.md   -- top-level summary (manual vs public fraction, totals)
+
+Split assignment (train/val/test) is computed once, globally, so a given
+document lands in the same split whether you look at it via manual/,
+public/, or combined/.
 """
 import argparse
 import json
@@ -127,24 +135,30 @@ def compute_stats(docs: list[dict]) -> dict:
     return stats
 
 
-def write_outputs(docs: list[dict], out_dir: Path, stats: dict) -> None:
-    """Write train/val/test text files, a provenance docs.jsonl, and a stats.md report."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+def write_bucket(docs: list[dict], bucket_dir: Path, label: str, write_text: bool = True) -> dict:
+    """Write stats.md (+ train/val/test.txt if write_text) for one bucket.
 
-    split_files = {split: open(out_dir / f"{split}.txt", "w", encoding="utf-8")
-                   for split in ("train", "val", "test")}
-    with open(out_dir / "docs.jsonl", "w", encoding="utf-8") as docs_f:
+    write_text=False computes and reports stats without duplicating the
+    actual text to disk -- used for the "combined" bucket, whose content is
+    just manual+public concatenated, so persisting a third full copy would
+    triple storage for no benefit. Regenerate it on demand instead:
+        cat manual/train.txt public/train.txt > combined_train.txt
+
+    Returns the stats dict so the caller can fold it into the top-level summary.
+    """
+    bucket_dir.mkdir(parents=True, exist_ok=True)
+    stats = compute_stats(docs)
+
+    if write_text:
+        split_files = {split: open(bucket_dir / f"{split}.txt", "w", encoding="utf-8")
+                       for split in ("train", "val", "test")}
         for doc in docs:
             split_files[doc["split"]].write(doc["text"] + DOC_SEPARATOR)
-            docs_f.write(json.dumps({
-                "hash": doc["hash"], "source": doc["source"], "origin": doc["origin"],
-                "split": doc["split"], "path": doc["path"], "chars": len(doc["text"]),
-            }, ensure_ascii=False) + "\n")
-    for f in split_files.values():
-        f.close()
+        for f in split_files.values():
+            f.close()
 
     lines = [
-        "# Corpus statistics",
+        f"# Corpus statistics: {label}",
         "",
         f"- Total documents: {stats['total_docs']:,}",
         f"- Total characters: {stats['total_chars']:,}",
@@ -162,11 +176,92 @@ def write_outputs(docs: list[dict], out_dir: Path, stats: dict) -> None:
     for source, s in stats["by_source"].items():
         lines.append(f"| {source} | {s['docs']:,} | {s['chars']:,} |")
 
+    (bucket_dir / "stats.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return stats
+
+
+def write_outputs(docs: list[dict], out_dir: Path) -> dict:
+    """Write the manual/, public/, and combined/ buckets, a provenance docs.jsonl,
+    and a top-level summary stats.md. Returns the combined-bucket stats."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    with open(out_dir / "docs.jsonl", "w", encoding="utf-8") as docs_f:
+        for doc in docs:
+            docs_f.write(json.dumps({
+                "hash": doc["hash"], "source": doc["source"], "origin": doc["origin"],
+                "split": doc["split"], "path": doc["path"], "chars": len(doc["text"]),
+            }, ensure_ascii=False) + "\n")
+
+    manual_docs = [d for d in docs if d["origin"] == "manual"]
+    public_docs = [d for d in docs if d["origin"] == "public"]
+
+    manual_stats = write_bucket(manual_docs, out_dir / "manual", "manual-only (>=20% requirement)")
+    public_stats = write_bucket(public_docs, out_dir / "public", "public-only (downloaded corpora)")
+    # No write_text here -- see write_bucket's docstring. combined/stats.md still
+    # gets written (for the reported totals) but not a third copy of the text.
+    combined_stats = write_bucket(docs, out_dir / "combined",
+                                   "combined (manual + public, actual training input) "
+                                   "-- text not duplicated here; see combined/README.txt",
+                                   write_text=False)
+    (out_dir / "combined" / "README.txt").write_text(
+        "This bucket's text isn't duplicated on disk (manual/ and public/ already have it).\n"
+        "To materialize the actual combined train/val/test files when needed "
+        "(e.g. right before tokenizer training), run:\n\n"
+        "  cat ../manual/train.txt ../public/train.txt > train.txt\n"
+        "  cat ../manual/val.txt   ../public/val.txt   > val.txt\n"
+        "  cat ../manual/test.txt  ../public/test.txt  > test.txt\n",
+        encoding="utf-8",
+    )
+
+    lines = [
+        "# Top-level corpus summary",
+        "",
+        "This corpus is kept in three separate folders so the manual-vs-public",
+        "split is directly inspectable, not just a reported percentage:",
+        "",
+        "- `manual/`   -- only manually-collected documents",
+        "- `public/`   -- only downloaded public-corpus documents",
+        "- `combined/` -- the union of both; this is what the tokenizer and",
+        "  Phase 2 pretraining actually consume",
+        "",
+        "| bucket | docs | chars | % of combined chars |",
+        "|---|---|---|---|",
+        f"| manual | {manual_stats['total_docs']:,} | {manual_stats['total_chars']:,} | "
+        f"{manual_stats['total_chars']/combined_stats['total_chars']:.1%} |" if combined_stats['total_chars'] else "| manual | 0 | 0 | - |",
+        f"| public | {public_stats['total_docs']:,} | {public_stats['total_chars']:,} | "
+        f"{public_stats['total_chars']/combined_stats['total_chars']:.1%} |" if combined_stats['total_chars'] else "| public | 0 | 0 | - |",
+        f"| **combined** | **{combined_stats['total_docs']:,}** | **{combined_stats['total_chars']:,}** | **100%** |",
+        "",
+        f"Manual-collection fraction (assignment requires >=20%): **{combined_stats['manual_fraction']:.1%}**",
+    ]
     (out_dir / "stats.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return combined_stats
+
+
+def cap_public_chars(docs: list[dict], public_max_chars: int) -> list[dict]:
+    """Truncate the public-origin docs (keeping all manual docs) so total public
+    chars doesn't exceed public_max_chars -- used to guarantee the manual
+    fraction stays comfortably above the assignment's >=20% floor once public
+    data is folded in (a large public pull can otherwise dilute it below the
+    requirement even though nothing is "wrong" with the data itself)."""
+    manual_docs = [d for d in docs if d["origin"] == "manual"]
+    public_docs = [d for d in docs if d["origin"] == "public"]
+
+    kept_public, running_chars = [], 0
+    for doc in public_docs:
+        n = len(doc["text"])
+        if running_chars + n > public_max_chars:
+            break
+        kept_public.append(doc)
+        running_chars += n
+
+    print(f"Capped public docs: kept {len(kept_public)}/{len(public_docs)} "
+          f"({running_chars:,}/{sum(len(d['text']) for d in public_docs):,} chars)")
+    return manual_docs + kept_public
 
 
 def main(raw_dir: Path, out_dir: Path, manual_sources: list[str], public_sources: list[str],
-         val_frac: float, test_frac: float, seed: int) -> None:
+         val_frac: float, test_frac: float, seed: int, public_max_chars: int | None = None) -> None:
     docs = []
     for source in manual_sources:
         docs.extend(load_manual_source(raw_dir, source))
@@ -177,13 +272,15 @@ def main(raw_dir: Path, out_dir: Path, manual_sources: list[str], public_sources
     docs = clean_and_dedup(docs)
     print(f"Kept {len(docs)} after cleaning/dedup")
 
+    if public_max_chars is not None:
+        docs = cap_public_chars(docs, public_max_chars)
+
     split_docs(docs, val_frac, test_frac, seed)
-    stats = compute_stats(docs)
-    write_outputs(docs, out_dir, stats)
+    stats = write_outputs(docs, out_dir)
 
     print(f"Manual fraction: {stats['manual_fraction']:.1%} "
           f"(need >=20% per assignment requirements)")
-    print(f"Wrote train/val/test + stats.md -> {out_dir}")
+    print(f"Wrote manual/, public/, combined/ + stats.md -> {out_dir}")
 
 
 if __name__ == "__main__":
@@ -195,6 +292,9 @@ if __name__ == "__main__":
     parser.add_argument("--val-frac", type=float, default=0.01)
     parser.add_argument("--test-frac", type=float, default=0.01)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--public-max-chars", type=int, default=None,
+                         help="Cap total public-origin chars so manual fraction stays "
+                              "comfortably above the >=20%% requirement")
     args = parser.parse_args()
 
     main(
@@ -202,4 +302,5 @@ if __name__ == "__main__":
         [s for s in args.manual_sources.split(",") if s],
         [s for s in args.public_sources.split(",") if s],
         args.val_frac, args.test_frac, args.seed,
+        args.public_max_chars,
     )
