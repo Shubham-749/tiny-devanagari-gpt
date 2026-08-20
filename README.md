@@ -35,13 +35,25 @@ scripts/           # shared utilities (if truly shared, non-model-specific)
 ## Google Drive links (large artifacts)
 
 Datasets, tokenized corpora, and model checkpoints are hosted on Google Drive (not committed to git).
+Uploaded via `rclone`; raw data is a gzipped tar of the scraped `.txt`/manifest files, processed data
+is the same `manual/` `public/` `combined/` layout described in [`report/phase1_report.md`](report/phase1_report.md).
+Any single file over ~500MB was split before upload (Google's resumable-upload sessions kept expiring
+on this connection for multi-GB single files) — each split-parts folder has a `REASSEMBLE.txt` with the
+one-line `cat part_* > original_filename` command to reconstruct it.
 
-- Hindi raw/processed corpus: _TBD_
-- Nepali raw/processed corpus: _TBD_
-- Model H pretrained checkpoints: _TBD_
-- Model L pretrained checkpoints: _TBD_
-- Model H finetuned checkpoints: _TBD_
-- Model L finetuned checkpoints: _TBD_
+- **Hindi raw/processed corpus**: https://drive.google.com/drive/folders/1bDix80cX3DjO8yYFQtrT3zvGHo7_Cv2N
+  (`processed/public/train_parts/` holds `public/train.txt` split into 7 parts — reassemble per its `REASSEMBLE.txt`)
+- **Nepali raw/processed corpus** — split across 4 folders (a parallel-upload race created duplicate
+  same-named parent folders on Drive; rather than risk further data loss retrying Drive's move API,
+  each is linked directly below):
+  - Main processed data (top-level stats/splits + manual & public core files): https://drive.google.com/drive/folders/1tGY-ImQd2c98hRBu883tn1kPsdSlGxQf
+  - `public/train.txt`, split into 9 parts: https://drive.google.com/drive/folders/1uqY_1kgjf5_AFP9wc5_2hsd52MKkmDMZ
+  - `manual/train.txt`, split into 3 parts: https://drive.google.com/drive/folders/1bvD4SqPUZB_32KqFAniQ3Pgsh7xRdxOP
+  - Raw scraped data (`nepali_raw.tar.gz`): https://drive.google.com/drive/folders/1W2RqN42Md7ZTwHwGr8bqWchuBV01VXxd
+- Model H pretrained checkpoints: _TBD_ (Phase 2)
+- Model L pretrained checkpoints: _TBD_ (Phase 2)
+- Model H finetuned checkpoints: _TBD_ (Phase 3)
+- Model L finetuned checkpoints: _TBD_ (Phase 3)
 
 ## Reproduction steps
 

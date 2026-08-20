@@ -18,7 +18,7 @@
 | 6 | Vocabulary files (one per language) | `hindi/tokenizer/hindi_bpe.vocab`, `nepali/tokenizer/nepali_bpe.vocab` |
 | 7 | Tokenizer model files (one per language) | `hindi/tokenizer/hindi_bpe.model`, `nepali/tokenizer/nepali_bpe.model` |
 
-Large raw/processed data directories are gitignored (`hindi/data/raw/*`, `hindi/data/processed/*`, same for `nepali/`, except the `.py` scripts and `.gitkeep`s) — per the assignment's "do not commit large binary artifacts to git" rule. Google Drive links for the full raw/processed corpora go in the top-level `README.md` (upload pending, see README TBDs).
+Large raw/processed data directories are gitignored (`hindi/data/raw/*`, `hindi/data/processed/*`, same for `nepali/`, except the `.py` scripts and `.gitkeep`s) — per the assignment's "do not commit large binary artifacts to git" rule. Both languages' full raw/processed corpora are uploaded to Google Drive, linked from the top-level [`README.md`](../README.md#google-drive-links-large-artifacts) (Nepali's is split across 4 sub-folders due to a parallel-upload race creating duplicate same-named parent folders on Drive — each is linked individually in the README, with contents verified byte-for-byte against the local originals before local cleanup).
 
 ---
 
