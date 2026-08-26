@@ -51,7 +51,20 @@ LANG_CONFIG = {
 }
 
 
-def download_drive_folders(folder_ids: list[str], download_root: str) -> None:
+def download_drive_folders(folder_ids: list[str], download_root: str, force: bool = False) -> None:
+    """Download each Drive folder, skipping any that already have content on
+    disk from a previous (even partially-failed) run.
+
+    This matters because gdown.download_folder re-requests every file from
+    scratch on every call -- it has no built-in skip-if-exists behavior for a
+    whole-folder download. Retrying a failed run without this check
+    re-downloads gigabytes that already succeeded and re-hits Google Drive's
+    anonymous-download quota on files that already worked, which is exactly
+    what turns one transient failure into a cascading one. If a folder's
+    download previously failed partway through, its already-downloaded files
+    are still reused here (nothing gets deleted); pass force=True to discard
+    and re-fetch everything instead.
+    """
     try:
         import gdown
     except ImportError:
@@ -61,8 +74,21 @@ def download_drive_folders(folder_ids: list[str], download_root: str) -> None:
     os.makedirs(download_root, exist_ok=True)
     for folder_id in folder_ids:
         dest = os.path.join(download_root, folder_id)
+        if not force and os.path.isdir(dest) and os.listdir(dest):
+            print(f"{dest} already has content -- skipping re-download (pass --force-redownload to override)")
+            continue
+
         print(f"downloading Drive folder {folder_id} -> {dest}")
-        gdown.download_folder(id=folder_id, output=dest, quiet=False, use_cookies=False)
+        try:
+            gdown.download_folder(id=folder_id, output=dest, quiet=False, use_cookies=False)
+        except Exception as e:  # noqa: BLE001 -- deliberately broad: any gdown failure should be non-fatal here
+            print(
+                f"WARNING: download of folder {folder_id} raised {type(e).__name__}: {e}\n"
+                "Continuing with whatever was downloaded before the failure -- "
+                "the reassembly/combine steps below will report exactly what's still missing, "
+                "and re-running this same command will resume from here without re-fetching "
+                "what already succeeded."
+            )
 
 
 def reassemble_split_files(download_root: str) -> None:
@@ -154,12 +180,16 @@ def main() -> None:
     parser.add_argument("--lang", choices=["hindi", "nepali"], required=True)
     parser.add_argument("--drive-folders", nargs="+", required=True, help="Drive folder IDs to download")
     parser.add_argument("--download-root", default=None, help="default: /kaggle/working/<lang>_drive_download")
+    parser.add_argument(
+        "--force-redownload", action="store_true",
+        help="re-download every folder from scratch instead of reusing already-downloaded content",
+    )
     args = parser.parse_args()
 
     cfg = LANG_CONFIG[args.lang]
     download_root = args.download_root or f"/kaggle/working/{args.lang}_drive_download"
 
-    download_drive_folders(args.drive_folders, download_root)
+    download_drive_folders(args.drive_folders, download_root, force=args.force_redownload)
     reassemble_split_files(download_root)
 
     processed_root = find_processed_root(download_root, args.lang)
