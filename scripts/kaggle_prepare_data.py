@@ -42,11 +42,16 @@ LANG_CONFIG = {
         "tokenizer_model": "hindi/tokenizer/hindi_bpe.model",
         "combined_dir": "hindi/data/processed/combined",
         "bin_out_dir": "hindi/data/processed/bin",
+        # report/phase1_report.md sec.5: tokenizer-measured total across
+        # train+val+test combined -- an independent, already-computed figure
+        # to check this pipeline's output against.
+        "expected_total_tokens": 490_343_542,
     },
     "nepali": {
         "tokenizer_model": "nepali/tokenizer/nepali_bpe.model",
         "combined_dir": "nepali/data/processed/combined",
         "bin_out_dir": "nepali/data/processed/bin",
+        "expected_total_tokens": 545_272_781,
     },
 }
 
@@ -175,6 +180,42 @@ def regenerate_combined_splits(processed_root: str, combined_out_dir: str) -> No
                     out_f.write(in_f.read())
 
 
+def verify_token_count(bin_out_dir: str, expected_total: int) -> None:
+    """Sanity-check the tokenized output against report/phase1_report.md's
+    independently-computed total token count, as a cheap integrity check that
+    doesn't require re-tokenizing or checksumming the original Drive files.
+
+    Each token is one uint16 (2 bytes, see train/dataset.py's DTYPE), so a
+    split's token count is just its .bin file size / 2 -- no need to load
+    the arrays into memory to count them.
+
+    A meaningful shortfall suggests truncated/missing data (e.g. a part file
+    cut short by a dropped connection); a meaningful excess suggests
+    accidental duplication somewhere upstream. Either is worth investigating
+    before spending GPU time training on this data -- this is a warning, not
+    a hard failure, since some drift from re-tokenizing with the same model
+    is expected to be near-zero but not necessarily bit-exact.
+    """
+    total_tokens = 0
+    for split in ("train", "val", "test"):
+        bin_path = os.path.join(bin_out_dir, f"{split}.bin")
+        if os.path.exists(bin_path):
+            total_tokens += os.path.getsize(bin_path) // 2
+
+    diff_pct = 100 * (total_tokens - expected_total) / expected_total
+    print(
+        f"\nIntegrity check: {total_tokens:,} tokens tokenized "
+        f"vs {expected_total:,} expected from report/phase1_report.md ({diff_pct:+.2f}%)"
+    )
+    if abs(diff_pct) > 2:
+        print(
+            "WARNING: more than 2% off the expected total -- possible truncated download, "
+            "missing split, or duplicated content. Investigate before training on this data."
+        )
+    else:
+        print("Within expected range -- data looks intact.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lang", choices=["hindi", "nepali"], required=True)
@@ -214,7 +255,8 @@ def main() -> None:
     )
 
     print(f"\ndone -- tokenized binaries in {cfg['bin_out_dir']}")
-    print("Next: Kaggle notebook -> Save Version -> Save & Run All, so this output becomes a reusable Kaggle Dataset.")
+    verify_token_count(cfg["bin_out_dir"], cfg["expected_total_tokens"])
+    print("\nNext: Kaggle notebook -> Save Version -> Save & Run All, so this output becomes a reusable Kaggle Dataset.")
 
 
 if __name__ == "__main__":
