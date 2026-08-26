@@ -1,0 +1,189 @@
+"""One-time data staging step, meant to run inside a Kaggle notebook: download
+a language's processed corpus + tokenizer from Google Drive, reassemble any
+split files, regenerate the combined/ splits, and tokenize into the binary
+format hindi|nepali/train/train.py reads.
+
+This is infrastructure glue (which files live where, not model-specific), so
+it lives in scripts/ per the repo's "shared utilities, non-model-specific"
+convention, and takes --lang to drive it for either language.
+
+Meant to be run ONCE per language, with its output
+(<lang>/data/processed/bin/) then saved as a Kaggle Dataset via "Save Version"
+-> Output, so later GPU training notebooks can just attach that dataset
+instead of re-running this (and re-spending internet/CPU time) every session.
+
+Usage (inside a Kaggle notebook, needs `pip install gdown` first):
+    python scripts/kaggle_prepare_data.py --lang hindi \
+        --drive-folders 1bDix80cX3DjO8yYFQtrT3zvGHo7_Cv2N
+
+    python scripts/kaggle_prepare_data.py --lang nepali \
+        --drive-folders 1tGY-ImQd2c98hRBu883tn1kPsdSlGxQf \
+                         1uqY_1kgjf5_AFP9wc5_2hsd52MKkmDMZ \
+                         1bvD4SqPUZB_32KqFAniQ3Pgsh7xRdxOP
+
+(Nepali's raw-scrape folder, 1W2RqN42Md7ZTwHwGr8bqWchuBV01VXxd, is
+intentionally NOT passed here -- Phase 2 only needs the processed/combined
+text and the tokenizer, not the original raw scrape.)
+
+Because this reaches into the actual Drive folder structure, which wasn't
+inspectable while writing this offline, treat the first real run on Kaggle as
+a debugging pass -- print statements below are deliberately verbose so any
+path-naming mismatch is easy to spot and patch.
+"""
+
+import argparse
+import glob
+import os
+import re
+import subprocess
+import sys
+
+LANG_CONFIG = {
+    "hindi": {
+        "tokenizer_model": "hindi/tokenizer/hindi_bpe.model",
+        "combined_dir": "hindi/data/processed/combined",
+        "bin_out_dir": "hindi/data/processed/bin",
+    },
+    "nepali": {
+        "tokenizer_model": "nepali/tokenizer/nepali_bpe.model",
+        "combined_dir": "nepali/data/processed/combined",
+        "bin_out_dir": "nepali/data/processed/bin",
+    },
+}
+
+
+def download_drive_folders(folder_ids: list[str], download_root: str) -> None:
+    try:
+        import gdown
+    except ImportError:
+        print("gdown not installed -- run `pip install gdown` first", file=sys.stderr)
+        raise
+
+    os.makedirs(download_root, exist_ok=True)
+    for folder_id in folder_ids:
+        dest = os.path.join(download_root, folder_id)
+        print(f"downloading Drive folder {folder_id} -> {dest}")
+        gdown.download_folder(id=folder_id, output=dest, quiet=False, use_cookies=False)
+
+
+def reassemble_split_files(download_root: str) -> None:
+    """Find every REASSEMBLE.txt under download_root and reconstruct the
+    original file it describes by concatenating that directory's part_* files
+    in sorted order -- mirrors the `cat part_* > original_filename` one-liner
+    each REASSEMBLE.txt documents, but done in Python (no shell=True on
+    downloaded content) and reading the target filename out of the file's own
+    text rather than assuming a fixed naming convention.
+    """
+    for reassemble_path in glob.glob(os.path.join(download_root, "**", "REASSEMBLE.txt"), recursive=True):
+        part_dir = os.path.dirname(reassemble_path)
+        with open(reassemble_path, encoding="utf-8") as f:
+            instructions = f.read()
+
+        match = re.search(r">\s*(\S+)\s*$", instructions.strip())
+        if not match:
+            print(f"WARNING: could not parse target filename out of {reassemble_path}, skipping")
+            continue
+        target_name = match.group(1)
+
+        parts = sorted(glob.glob(os.path.join(part_dir, "part_*")))
+        if not parts:
+            print(f"WARNING: no part_* files found next to {reassemble_path}, skipping")
+            continue
+
+        # Original file goes one level up from the *_parts directory it was
+        # split into, matching the README's described layout.
+        target_path = os.path.join(os.path.dirname(part_dir), target_name)
+        print(f"reassembling {len(parts)} parts -> {target_path}")
+        with open(target_path, "wb") as out_f:
+            for part in parts:
+                with open(part, "rb") as in_f:
+                    out_f.write(in_f.read())
+
+
+def find_processed_root(download_root: str, lang: str) -> str:
+    """Locate the downloaded tree's data/processed/ dir (structure mirrors the
+    original hindi|nepali/data/processed/ layout: manual/, public/, combined/,
+    stats.md)."""
+    candidates = glob.glob(os.path.join(download_root, "**", "processed"), recursive=True)
+    if not candidates:
+        raise FileNotFoundError(
+            f"could not find a 'processed' directory anywhere under {download_root} -- "
+            "inspect the downloaded tree and adjust this script's search pattern"
+        )
+    if len(candidates) > 1:
+        print(f"NOTE: found multiple 'processed' dirs, using the first: {candidates}")
+    return candidates[0]
+
+
+def regenerate_combined_splits(processed_root: str, combined_out_dir: str) -> None:
+    """combined/{train,val,test}.txt = manual/{split}.txt + public/{split}.txt
+    concatenated, per report/phase1_report.md's documented convention (not
+    stored a third time on Drive)."""
+    os.makedirs(combined_out_dir, exist_ok=True)
+    manual_dir = os.path.join(processed_root, "manual")
+    public_dir = os.path.join(processed_root, "public")
+
+    for split in ("train", "val", "test"):
+        out_path = os.path.join(combined_out_dir, f"{split}.txt")
+        manual_path = os.path.join(manual_dir, f"{split}.txt")
+        public_path = os.path.join(public_dir, f"{split}.txt")
+
+        if os.path.exists(out_path):
+            print(f"combined/{split}.txt already present, skipping regeneration")
+            continue
+        if not (os.path.exists(manual_path) and os.path.exists(public_path)):
+            print(f"WARNING: missing {manual_path} or {public_path}, cannot build combined/{split}.txt")
+            continue
+
+        print(f"building {out_path} from manual/{split}.txt + public/{split}.txt")
+        with open(out_path, "wb") as out_f:
+            for src in (manual_path, public_path):
+                with open(src, "rb") as in_f:
+                    out_f.write(in_f.read())
+
+
+def find_tokenizer_model(download_root: str, lang: str) -> str:
+    pattern = "hindi_bpe.model" if lang == "hindi" else "nepali_bpe.model"
+    candidates = glob.glob(os.path.join(download_root, "**", pattern), recursive=True)
+    if not candidates:
+        raise FileNotFoundError(f"could not find {pattern} anywhere under {download_root}")
+    return candidates[0]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lang", choices=["hindi", "nepali"], required=True)
+    parser.add_argument("--drive-folders", nargs="+", required=True, help="Drive folder IDs to download")
+    parser.add_argument("--download-root", default=None, help="default: /kaggle/working/<lang>_drive_download")
+    args = parser.parse_args()
+
+    cfg = LANG_CONFIG[args.lang]
+    download_root = args.download_root or f"/kaggle/working/{args.lang}_drive_download"
+
+    download_drive_folders(args.drive_folders, download_root)
+    reassemble_split_files(download_root)
+
+    processed_root = find_processed_root(download_root, args.lang)
+    regenerate_combined_splits(processed_root, cfg["combined_dir"])
+
+    tokenizer_model = find_tokenizer_model(download_root, args.lang)
+    print(f"using tokenizer model: {tokenizer_model}")
+
+    prepare_data_script = os.path.join(args.lang, "train", "prepare_data.py")
+    subprocess.run(
+        [
+            sys.executable,
+            prepare_data_script,
+            "--split-dir", cfg["combined_dir"],
+            "--tokenizer", tokenizer_model,
+            "--out-dir", cfg["bin_out_dir"],
+        ],
+        check=True,
+    )
+
+    print(f"\ndone -- tokenized binaries in {cfg['bin_out_dir']}")
+    print("Next: Kaggle notebook -> Save Version -> Save & Run All, so this output becomes a reusable Kaggle Dataset.")
+
+
+if __name__ == "__main__":
+    main()
