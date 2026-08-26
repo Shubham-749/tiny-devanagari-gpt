@@ -34,7 +34,6 @@ path-naming mismatch is easy to spot and patch.
 import argparse
 import glob
 import os
-import re
 import subprocess
 import sys
 
@@ -79,11 +78,19 @@ def reassemble_split_files(download_root: str) -> None:
         with open(reassemble_path, encoding="utf-8") as f:
             instructions = f.read()
 
-        match = re.search(r">\s*(\S+)\s*$", instructions.strip())
-        if not match:
+        # The reconstruction command is one line among others (a `cat part_aa
+        # ... > train.txt` line followed by explanatory prose), so scan line
+        # by line for the "cat ... > <name>" line rather than anchoring a
+        # regex to the end of the whole file.
+        target_name = None
+        for line in instructions.splitlines():
+            line = line.strip()
+            if line.startswith("cat ") and ">" in line:
+                target_name = line.rsplit(">", 1)[1].strip()
+                break
+        if target_name is None:
             print(f"WARNING: could not parse target filename out of {reassemble_path}, skipping")
             continue
-        target_name = match.group(1)
 
         parts = sorted(glob.glob(os.path.join(part_dir, "part_*")))
         if not parts:
@@ -142,14 +149,6 @@ def regenerate_combined_splits(processed_root: str, combined_out_dir: str) -> No
                     out_f.write(in_f.read())
 
 
-def find_tokenizer_model(download_root: str, lang: str) -> str:
-    pattern = "hindi_bpe.model" if lang == "hindi" else "nepali_bpe.model"
-    candidates = glob.glob(os.path.join(download_root, "**", pattern), recursive=True)
-    if not candidates:
-        raise FileNotFoundError(f"could not find {pattern} anywhere under {download_root}")
-    return candidates[0]
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lang", choices=["hindi", "nepali"], required=True)
@@ -166,7 +165,10 @@ def main() -> None:
     processed_root = find_processed_root(download_root, args.lang)
     regenerate_combined_splits(processed_root, cfg["combined_dir"])
 
-    tokenizer_model = find_tokenizer_model(download_root, args.lang)
+    # Tokenizer files are small enough to already be committed to git (unlike
+    # the raw/processed corpora), so they're already sitting in the cloned
+    # repo -- no need to hunt for them in the Drive download tree.
+    tokenizer_model = cfg["tokenizer_model"]
     print(f"using tokenizer model: {tokenizer_model}")
 
     prepare_data_script = os.path.join(args.lang, "train", "prepare_data.py")
