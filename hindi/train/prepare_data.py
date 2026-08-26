@@ -28,6 +28,26 @@ DTYPE = np.uint16
 CHUNK_BYTES = 50 * 1024 * 1024  # ~50MB of input text per tokenize call
 
 
+def _read_next_chunk(f, chunk_bytes: int):
+    """f is a binary file object. Reads at least chunk_bytes, extended to the
+    next newline so a chunk never ends mid-line -- and therefore never
+    mid-multibyte UTF-8 character either, since '\\n' (0x0A) can't appear as a
+    UTF-8 continuation byte (those are always 0x80-0xBF). Each chunk's start
+    position is always right after a previous chunk's trailing '\\n' (or byte
+    0 for the first chunk), so the whole accumulated buffer is always a clean,
+    independently-decodable span. Returns the decoded str, or None at EOF.
+    """
+    buf = f.read(chunk_bytes)
+    if not buf:
+        return None
+    while not buf.endswith(b"\n"):
+        extra = f.readline()
+        if not extra:
+            break
+        buf += extra
+    return buf.decode("utf-8")
+
+
 def tokenize_split(sp: spm.SentencePieceProcessor, text_path: str, out_path: str) -> int:
     """Tokenize one text file in bounded-memory chunks and append token ids to
     out_path as a raw uint16 binary array. Returns the total token count.
@@ -38,34 +58,64 @@ def tokenize_split(sp: spm.SentencePieceProcessor, text_path: str, out_path: str
     are each independently that large. Streaming fixed-size chunks keeps peak
     memory bounded by CHUNK_BYTES regardless of total corpus size.
 
-    f.readlines(CHUNK_BYTES) reads until *at least* CHUNK_BYTES have been
-    read, but never splits a line -- so each chunk boundary falls on a
-    document boundary (documents are one per line in this corpus), not
-    mid-document. SentencePiece encodes each chunk independently either way
-    (it has no cross-call state), so this doesn't change tokenization
-    quality, only how much text is held in memory at once.
+    Reads in binary mode, not text mode: text-mode file objects disable
+    tell() once you've called readlines()/iterated them (an implementation
+    detail of CPython's io module -- "telling position disabled by next()
+    call"), which breaks the resume mechanism below. Binary-mode tell()/
+    seek() are plain, always-valid byte offsets, so chunking is done manually
+    via _read_next_chunk() instead of readlines().
+
+    Resumable: after each chunk, the input file's byte position and running
+    token count are written to a sidecar out_path + '.progress' file, and the
+    .bin file is flushed. If this process dies mid-run (e.g. a Kaggle session
+    disconnect), the next call finds that sidecar and resumes from exactly
+    that byte offset instead of restarting the whole split -- added after
+    tokenizing a ~4.4GB split (tens of minutes of work) got interrupted twice
+    by session drops with no way to continue except redoing it from 0% each
+    time. A out_path + '.done' marker written on completion makes re-running
+    an already-finished split a no-op.
     """
+    done_path = out_path + ".done"
+    progress_path = out_path + ".progress"
     total_bytes = os.path.getsize(text_path)
-    bytes_read = 0
+
+    if os.path.exists(done_path):
+        total_tokens = os.path.getsize(out_path) // np.dtype(DTYPE).itemsize
+        print(f"{out_path} already fully tokenized ({total_tokens:,} tokens) -- skipping")
+        return total_tokens
+
+    resume_pos = 0
     total_tokens = 0
-    with open(text_path, encoding="utf-8") as in_f, open(out_path, "wb") as out_f:
+    mode = "wb"
+    if os.path.exists(progress_path):
+        with open(progress_path) as pf:
+            resume_pos, total_tokens = (int(x) for x in pf.read().split())
+        mode = "ab"
+        pct = 100 * resume_pos / total_bytes if total_bytes else 100
+        print(f"resuming {out_path} from {resume_pos / 1e6:,.0f}MB / {total_bytes / 1e6:,.0f}MB ({pct:.1f}%), {total_tokens:,} tokens already written")
+
+    with open(text_path, "rb") as in_f, open(out_path, mode) as out_f:
+        if resume_pos:
+            in_f.seek(resume_pos)
         while True:
-            lines = in_f.readlines(CHUNK_BYTES)
-            if not lines:
+            chunk_text = _read_next_chunk(in_f, CHUNK_BYTES)
+            if chunk_text is None:
                 break
-            chunk_text = "".join(lines)
             ids = sp.encode(chunk_text, out_type=int)
             np.array(ids, dtype=DTYPE).tofile(out_f)
+            out_f.flush()
             total_tokens += len(ids)
 
-            # UTF-8 byte length, not len(chunk_text) (Python str length counts
-            # characters, not bytes) -- matters for Devanagari text where most
-            # characters are multi-byte, so character count would understate
-            # progress against total_bytes (which os.path.getsize reports in
-            # bytes).
-            bytes_read += len(chunk_text.encode("utf-8"))
-            pct = 100 * bytes_read / total_bytes if total_bytes else 100
-            print(f"  ...{bytes_read / 1e6:,.0f}MB / {total_bytes / 1e6:,.0f}MB ({pct:.1f}%), {total_tokens:,} tokens so far", flush=True)
+            pos = in_f.tell()
+            with open(progress_path, "w") as pf:
+                pf.write(f"{pos} {total_tokens}")
+
+            pct = 100 * pos / total_bytes if total_bytes else 100
+            print(f"  ...{pos / 1e6:,.0f}MB / {total_bytes / 1e6:,.0f}MB ({pct:.1f}%), {total_tokens:,} tokens so far", flush=True)
+
+    with open(done_path, "w") as f:
+        f.write(str(total_tokens))
+    os.remove(progress_path)
     return total_tokens
 
 
