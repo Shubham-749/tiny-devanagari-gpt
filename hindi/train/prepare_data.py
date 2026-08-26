@@ -25,16 +25,36 @@ import sentencepiece as spm
 DTYPE = np.uint16
 
 
-def tokenize_split(sp: spm.SentencePieceProcessor, text_path: str, out_path: str) -> int:
-    """Tokenize one text file end-to-end and write token ids to out_path as a
-    raw uint16 binary array. Returns the token count."""
-    with open(text_path, encoding="utf-8") as f:
-        text = f.read()
+CHUNK_BYTES = 50 * 1024 * 1024  # ~50MB of input text per tokenize call
 
-    ids = sp.encode(text, out_type=int)
-    arr = np.array(ids, dtype=DTYPE)
-    arr.tofile(out_path)
-    return len(ids)
+
+def tokenize_split(sp: spm.SentencePieceProcessor, text_path: str, out_path: str) -> int:
+    """Tokenize one text file in bounded-memory chunks and append token ids to
+    out_path as a raw uint16 binary array. Returns the total token count.
+
+    Reading the whole file and tokenizing it in one call is what a ~500M-token
+    corpus (several GB of text) needs tens of GB of RAM for -- the input
+    string, SentencePiece's internal state, and the resulting Python int list
+    are each independently that large. Streaming fixed-size chunks keeps peak
+    memory bounded by CHUNK_BYTES regardless of total corpus size.
+
+    f.readlines(CHUNK_BYTES) reads until *at least* CHUNK_BYTES have been
+    read, but never splits a line -- so each chunk boundary falls on a
+    document boundary (documents are one per line in this corpus), not
+    mid-document. SentencePiece encodes each chunk independently either way
+    (it has no cross-call state), so this doesn't change tokenization
+    quality, only how much text is held in memory at once.
+    """
+    total_tokens = 0
+    with open(text_path, encoding="utf-8") as in_f, open(out_path, "wb") as out_f:
+        while True:
+            lines = in_f.readlines(CHUNK_BYTES)
+            if not lines:
+                break
+            ids = sp.encode("".join(lines), out_type=int)
+            np.array(ids, dtype=DTYPE).tofile(out_f)
+            total_tokens += len(ids)
+    return total_tokens
 
 
 def main() -> None:
