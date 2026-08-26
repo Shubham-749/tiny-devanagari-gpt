@@ -45,15 +45,27 @@ def tokenize_split(sp: spm.SentencePieceProcessor, text_path: str, out_path: str
     (it has no cross-call state), so this doesn't change tokenization
     quality, only how much text is held in memory at once.
     """
+    total_bytes = os.path.getsize(text_path)
+    bytes_read = 0
     total_tokens = 0
     with open(text_path, encoding="utf-8") as in_f, open(out_path, "wb") as out_f:
         while True:
             lines = in_f.readlines(CHUNK_BYTES)
             if not lines:
                 break
-            ids = sp.encode("".join(lines), out_type=int)
+            chunk_text = "".join(lines)
+            ids = sp.encode(chunk_text, out_type=int)
             np.array(ids, dtype=DTYPE).tofile(out_f)
             total_tokens += len(ids)
+
+            # UTF-8 byte length, not len(chunk_text) (Python str length counts
+            # characters, not bytes) -- matters for Devanagari text where most
+            # characters are multi-byte, so character count would understate
+            # progress against total_bytes (which os.path.getsize reports in
+            # bytes).
+            bytes_read += len(chunk_text.encode("utf-8"))
+            pct = 100 * bytes_read / total_bytes if total_bytes else 100
+            print(f"  ...{bytes_read / 1e6:,.0f}MB / {total_bytes / 1e6:,.0f}MB ({pct:.1f}%), {total_tokens:,} tokens so far", flush=True)
     return total_tokens
 
 
