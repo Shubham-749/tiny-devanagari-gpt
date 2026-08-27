@@ -34,6 +34,7 @@ path-naming mismatch is easy to spot and patch.
 import argparse
 import glob
 import os
+import shutil
 import subprocess
 import sys
 
@@ -96,15 +97,66 @@ def download_drive_folders(folder_ids: list[str], download_root: str, force: boo
             )
 
 
-def reassemble_split_files(download_root: str) -> None:
-    """Find every REASSEMBLE.txt under download_root and reconstruct the
-    original file it describes by concatenating that directory's part_* files
-    in sorted order -- mirrors the `cat part_* > original_filename` one-liner
-    each REASSEMBLE.txt documents, but done in Python (no shell=True on
-    downloaded content) and reading the target filename out of the file's own
-    text rather than assuming a fixed naming convention.
+def merge_processed_trees(download_root: str) -> str:
+    """Union every 'processed' directory found under download_root into one
+    unified tree at download_root/_merged_processed, and return its path.
+
+    Hindi's Drive data lives in a single self-contained folder, but Nepali's
+    is split across 3 separate --drive-folders (main processed data, public/
+    train.txt's split parts, manual/train.txt's split parts) -- each becomes
+    its own independent subtree under download_root once downloaded, e.g. one
+    holds processed/public/train_parts/REASSEMBLE.txt while a *different* one
+    holds processed/public/train_parts/part_aa..part_ai. Picking just one of
+    these trees (the previous behavior) silently discards whatever the others
+    contributed -- observed directly: reassembly failed because REASSEMBLE.txt
+    and its part_* files were never in the same directory on disk, and
+    combined/*.txt never got built because public/ and the rest of manual/
+    were sitting in a different tree from the one picked.
+
+    Uses symlinks rather than copies -- these files are read-only inputs to
+    reassembly/combination from here on, and a real copy would double disk
+    usage for no benefit. When multiple source trees contribute to the same
+    relative subdirectory (e.g. two different folders' public/train_parts/),
+    their files end up side by side in one merged directory instead of one
+    silently overwriting or hiding the other.
     """
-    for reassemble_path in glob.glob(os.path.join(download_root, "**", "REASSEMBLE.txt"), recursive=True):
+    merged_root = os.path.join(download_root, "_merged_processed")
+    if os.path.exists(merged_root):
+        shutil.rmtree(merged_root)  # rebuilt fresh each run -- just symlinks, cheap
+    os.makedirs(merged_root)
+
+    source_roots = [
+        p for p in glob.glob(os.path.join(download_root, "**", "processed"), recursive=True)
+        if merged_root not in p
+    ]
+    if not source_roots:
+        raise FileNotFoundError(f"could not find any 'processed' directory under {download_root}")
+    print(f"merging {len(source_roots)} 'processed' tree(s) found under {download_root}:")
+    for r in source_roots:
+        print(f"  - {r}")
+
+    for src_root in source_roots:
+        for dirpath, _dirnames, filenames in os.walk(src_root):
+            rel = os.path.relpath(dirpath, src_root)
+            dest_dir = merged_root if rel == "." else os.path.join(merged_root, rel)
+            os.makedirs(dest_dir, exist_ok=True)
+            for fname in filenames:
+                dest_file = os.path.join(dest_dir, fname)
+                if not os.path.exists(dest_file):
+                    os.symlink(os.path.abspath(os.path.join(dirpath, fname)), dest_file)
+    return merged_root
+
+
+def reassemble_split_files(processed_root: str) -> None:
+    """Find every REASSEMBLE.txt under processed_root (the merged tree from
+    merge_processed_trees) and reconstruct the original file it describes by
+    concatenating that directory's part_* files in sorted order -- mirrors
+    the `cat part_* > original_filename` one-liner each REASSEMBLE.txt
+    documents, but done in Python (no shell=True on downloaded content) and
+    reading the target filename out of the file's own text rather than
+    assuming a fixed naming convention.
+    """
+    for reassemble_path in glob.glob(os.path.join(processed_root, "**", "REASSEMBLE.txt"), recursive=True):
         part_dir = os.path.dirname(reassemble_path)
         with open(reassemble_path, encoding="utf-8") as f:
             instructions = f.read()
@@ -136,21 +188,6 @@ def reassemble_split_files(download_root: str) -> None:
             for part in parts:
                 with open(part, "rb") as in_f:
                     out_f.write(in_f.read())
-
-
-def find_processed_root(download_root: str, lang: str) -> str:
-    """Locate the downloaded tree's data/processed/ dir (structure mirrors the
-    original hindi|nepali/data/processed/ layout: manual/, public/, combined/,
-    stats.md)."""
-    candidates = glob.glob(os.path.join(download_root, "**", "processed"), recursive=True)
-    if not candidates:
-        raise FileNotFoundError(
-            f"could not find a 'processed' directory anywhere under {download_root} -- "
-            "inspect the downloaded tree and adjust this script's search pattern"
-        )
-    if len(candidates) > 1:
-        print(f"NOTE: found multiple 'processed' dirs, using the first: {candidates}")
-    return candidates[0]
 
 
 def regenerate_combined_splits(processed_root: str, combined_out_dir: str) -> None:
@@ -231,9 +268,9 @@ def main() -> None:
     download_root = args.download_root or f"/kaggle/working/{args.lang}_drive_download"
 
     download_drive_folders(args.drive_folders, download_root, force=args.force_redownload)
-    reassemble_split_files(download_root)
 
-    processed_root = find_processed_root(download_root, args.lang)
+    processed_root = merge_processed_trees(download_root)
+    reassemble_split_files(processed_root)
     regenerate_combined_splits(processed_root, cfg["combined_dir"])
 
     # Tokenizer files are small enough to already be committed to git (unlike
