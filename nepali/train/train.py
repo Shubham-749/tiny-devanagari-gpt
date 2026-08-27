@@ -94,6 +94,10 @@ def main() -> None:
     parser.add_argument("--eval-interval", type=int, default=500)
     parser.add_argument("--eval-iters", type=int, default=50)
     parser.add_argument("--ckpt-interval", type=int, default=1_000)
+    parser.add_argument(
+        "--keep-checkpoints", type=int, default=3,
+        help="how many most-recent checkpoints to keep on disk (0 = keep all)",
+    )
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--push-to-drive", action="store_true")
     parser.add_argument("--drive-folder-id", default=None)
@@ -145,12 +149,12 @@ def main() -> None:
             print(f"step {step:>7}/{args.max_steps} | train loss {loss.item():.4f} | val loss {val_loss:.4f} | lr {current_lr:.2e}")
 
         if step % args.ckpt_interval == 0 and step > start_step:
-            ckpt_path = save_checkpoint(args.ckpt_dir, step, model, optimizer, scheduler, config_dict)
+            ckpt_path = save_checkpoint(args.ckpt_dir, step, model, optimizer, scheduler, config_dict, keep_last_n=args.keep_checkpoints)
             print(f"saved checkpoint: {ckpt_path}")
             if args.push_to_drive:
                 push_to_drive(ckpt_path, args.drive_folder_id)
 
-    final_path = save_checkpoint(args.ckpt_dir, args.max_steps - 1, model, optimizer, scheduler, config_dict)
+    final_path = save_checkpoint(args.ckpt_dir, args.max_steps - 1, model, optimizer, scheduler, config_dict, keep_last_n=args.keep_checkpoints)
     print(f"training complete, final checkpoint: {final_path}")
     if args.push_to_drive:
         push_to_drive(final_path, args.drive_folder_id)

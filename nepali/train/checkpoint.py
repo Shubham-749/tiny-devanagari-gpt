@@ -21,13 +21,20 @@ def save_checkpoint(
     scheduler,
     config: dict,
     extra: Optional[dict] = None,
+    keep_last_n: int = 3,
 ) -> str:
-    """Write a checkpoint for the given step. Returns the file path written.
+    """Write a checkpoint for the given step and prune old ones. Returns the
+    file path written.
 
     Checkpoints are named by step (checkpoint_<step>.pt) rather than
     overwriting a single file, so a corrupted or interrupted write of the
-    latest checkpoint can't destroy the previous good one -- the caller is
-    responsible for pruning old ones if disk space is a concern.
+    latest checkpoint can't destroy the previous good one. Each checkpoint
+    bundles the full model plus AdamW's optimizer state (roughly 3x model
+    size, since Adam keeps two extra momentum buffers per parameter), so left
+    unpruned these accumulate one every --ckpt-interval steps and can add up
+    to tens of GB over a long run -- risking a platform-imposed output-size
+    cap (e.g. Kaggle's) truncating exactly the files meant to protect the run.
+    keep_last_n=0 disables pruning.
     """
     os.makedirs(ckpt_dir, exist_ok=True)
     path = os.path.join(ckpt_dir, f"checkpoint_{step}.pt")
@@ -48,7 +55,23 @@ def save_checkpoint(
     tmp_path = path + ".tmp"
     torch.save(payload, tmp_path)
     os.replace(tmp_path, path)
+
+    if keep_last_n > 0:
+        _prune_old_checkpoints(ckpt_dir, keep_last_n)
     return path
+
+
+def _prune_old_checkpoints(ckpt_dir: str, keep_last_n: int) -> None:
+    """Delete all but the keep_last_n highest-step checkpoints in ckpt_dir."""
+    candidates = glob.glob(os.path.join(ckpt_dir, "checkpoint_*.pt"))
+
+    def step_of(p: str) -> int:
+        name = os.path.basename(p)
+        return int(name[len("checkpoint_") : -len(".pt")])
+
+    candidates.sort(key=step_of)
+    for old_path in candidates[:-keep_last_n]:
+        os.remove(old_path)
 
 
 def find_latest_checkpoint(ckpt_dir: str) -> Optional[str]:
