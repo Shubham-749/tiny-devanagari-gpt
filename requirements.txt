@@ -5,3 +5,7 @@ sentencepiece
 torch
 tqdm
 regex
+numpy
+sacrebleu
+rouge-score
+matplotlib
