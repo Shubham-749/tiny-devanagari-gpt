@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import sys
+import urllib.request
 
 import matplotlib
 matplotlib.use("Agg")  # headless -- no display available on Kaggle/servers
@@ -27,29 +28,51 @@ import numpy as np
 import sentencepiece as spm
 import torch
 
+# Google's own fonts repo -- a stable, direct source for a real Devanagari
+# font, used as a fallback when nothing suitable is already installed. The
+# bracketed filename is this family's actual (variable-font) name upstream.
+_NOTO_DEVANAGARI_URL = (
+    "https://github.com/google/fonts/raw/main/ofl/notosansdevanagari/"
+    "NotoSansDevanagari%5Bwdth%2Cwght%5D.ttf"
+)
+
 
 def _find_devanagari_font() -> str | None:
     """Search installed fonts for Devanagari coverage so tick labels (real
     Hindi subword pieces) actually render instead of showing as tofu boxes --
-    matplotlib's default (DejaVu Sans) has no Devanagari glyphs at all. Not
-    guaranteed to find one on a fresh Linux/Kaggle image (unlike this being
-    developed on macOS, which ships several) -- callers must handle None by
-    falling back to piece-index labels instead of crashing or silently
-    producing unreadable labels.
+    matplotlib's default (DejaVu Sans) has no Devanagari glyphs at all.
+
+    Not guaranteed to find one already installed on a fresh Linux/Kaggle
+    image (unlike this being developed on macOS, which ships several) -- an
+    OS package install is a reasonable-sounding fix but its exact package
+    name varies across base images (already hit "Unable to locate package
+    fonts-noto-devanagari" once), so instead this downloads Noto Sans
+    Devanagari directly and registers it with matplotlib, which works
+    identically regardless of the underlying OS/package manager. Falls back
+    to None (and callers fall back to numeric tick labels) only if the
+    download itself fails, e.g. no internet access.
     """
     candidates = [f for f in fm.fontManager.ttflist if "devanagari" in f.name.lower()]
-    if not candidates:
+    if candidates:
+        return candidates[0].name
+
+    cache_path = os.path.join(os.path.expanduser("~"), ".cache", "NotoSansDevanagari.ttf")
+    try:
+        if not os.path.exists(cache_path):
+            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+            urllib.request.urlretrieve(_NOTO_DEVANAGARI_URL, cache_path)
+        fm.fontManager.addfont(cache_path)
+        return fm.FontProperties(fname=cache_path).get_name()
+    except Exception as e:  # noqa: BLE001 -- a download/network failure should degrade, not crash
+        print(f"WARNING: could not download a Devanagari font ({type(e).__name__}: {e})")
         return None
-    return candidates[0].name
 
 
 DEVANAGARI_FONT = _find_devanagari_font()
 if DEVANAGARI_FONT is None:
     print(
-        "WARNING: no Devanagari-capable font found -- heatmap tick labels will "
-        "fall back to numeric token indices instead of readable subword pieces. "
-        "On Kaggle, fix with: !apt-get install -y fonts-noto-devanagari -qq "
-        "(then re-run this script so matplotlib picks up the new font)."
+        "WARNING: no Devanagari-capable font available -- heatmap tick labels will "
+        "fall back to numeric token indices instead of readable subword pieces."
     )
 else:
     # Set as a global fallback chain (font.family accepts a list, tried in
