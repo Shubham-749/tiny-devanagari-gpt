@@ -63,7 +63,14 @@ def compute_intrinsic_metrics(
     total_tokens = 0
 
     window_starts = list(range(0, n_windows * context_length, context_length))
-    for i in range(0, len(window_starts), batch_size):
+    n_batches = math.ceil(len(window_starts) / batch_size)
+    # Print roughly 20 times over the whole run (not every batch -- a large
+    # split can be thousands of batches) so a slow-but-working run is
+    # distinguishable from a stuck one instead of printing nothing until the
+    # very end, which on CPU can be tens of minutes of silence.
+    print_every = max(1, n_batches // 20)
+
+    for batch_idx, i in enumerate(range(0, len(window_starts), batch_size)):
         batch_starts = window_starts[i : i + batch_size]
         xs = np.stack([data[s : s + context_length] for s in batch_starts]).astype(np.int64)
         ys = np.stack([data[s + 1 : s + 1 + context_length] for s in batch_starts]).astype(np.int64)
@@ -78,6 +85,11 @@ def compute_intrinsic_metrics(
         )
         total_nll += nll.item()
         total_tokens += y.numel()
+
+        if batch_idx % print_every == 0 or batch_idx == n_batches - 1:
+            pct = 100 * (batch_idx + 1) / n_batches
+            running_ppl = math.exp(total_nll / total_tokens)
+            print(f"  ...batch {batch_idx + 1}/{n_batches} ({pct:.1f}%), running perplexity {running_ppl:.2f}", flush=True)
 
     cross_entropy_nats = total_nll / total_tokens
     perplexity = math.exp(cross_entropy_nats)
