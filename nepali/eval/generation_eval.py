@@ -72,13 +72,17 @@ def generate_continuations(
     do_sample: bool,
     device: str,
 ) -> list:
-    generations = []
-    for prefix_ids, _ in examples:
-        idx = torch.tensor([prefix_ids], dtype=torch.long, device=device)
-        out = model.generate(idx, max_new_tokens=max_new_tokens, temperature=temperature, do_sample=do_sample)
-        gen_ids = out[0, len(prefix_ids) :].tolist()
-        generations.append(sp.decode(gen_ids))
-    return generations
+    """Generates for all examples in one batched call rather than looping one
+    example at a time -- valid because load_held_out_examples always returns
+    same-length prefixes (every one truncated to exactly prefix_tokens), so
+    no padding/masking is needed to batch them. Looping individually here
+    would mean e.g. 50 examples x 4 decoding settings = 200 separate
+    autoregressive generate() calls instead of 4, which matters a lot on CPU.
+    """
+    prefix_len = len(examples[0][0])
+    idx = torch.tensor([ex[0] for ex in examples], dtype=torch.long, device=device)  # (n_examples, prefix_len)
+    out = model.generate(idx, max_new_tokens=max_new_tokens, temperature=temperature, do_sample=do_sample)
+    return [sp.decode(out[i, prefix_len:].tolist()) for i in range(len(examples))]
 
 
 def compute_generation_metrics(generations: list, references: list) -> dict:
