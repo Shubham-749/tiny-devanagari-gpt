@@ -85,14 +85,32 @@ def generate_continuations(
     return [sp.decode(out[i, prefix_len:].tolist()) for i in range(len(examples))]
 
 
-def compute_generation_metrics(generations: list, references: list) -> dict:
+class _SentencePieceTokenizerAdapter:
+    """Adapts our SentencePieceProcessor to the tokenizer interface
+    rouge_scorer.RougeScorer expects (an object with .tokenize(text) ->
+    list[str]). rouge_score's own default tokenizer hardcodes a
+    "[^a-z0-9]+" strip -- it silently turns any Devanagari text into an
+    empty token list, which makes every ROUGE-L score exactly 0.0 regardless
+    of actual overlap (confirmed directly: tokenize() on a Devanagari string
+    returns []). Using our own tokenizer instead means ROUGE-L is computed
+    over the same subword units the model actually operates on.
+    """
+
+    def __init__(self, sp: spm.SentencePieceProcessor):
+        self.sp = sp
+
+    def tokenize(self, text: str) -> list:
+        return self.sp.encode(text, out_type=str)
+
+
+def compute_generation_metrics(generations: list, references: list, sp: spm.SentencePieceProcessor) -> dict:
     """Corpus-level BLEU-4 and chrF (sacrebleu), plus example-averaged
     ROUGE-L F-measure (rouge_score has no built-in corpus aggregation, so we
     average per-example scores ourselves)."""
     bleu = sacrebleu.corpus_bleu(generations, [references])
     chrf = sacrebleu.corpus_chrf(generations, [references])
 
-    scorer = rouge_scorer.RougeScorer(["rougeL"], use_stemmer=False)
+    scorer = rouge_scorer.RougeScorer(["rougeL"], use_stemmer=False, tokenizer=_SentencePieceTokenizerAdapter(sp))
     rouge_l_scores = [scorer.score(ref, gen)["rougeL"].fmeasure for gen, ref in zip(generations, references)]
     rouge_l = sum(rouge_l_scores) / len(rouge_l_scores) if rouge_l_scores else 0.0
 
@@ -154,7 +172,7 @@ def main() -> None:
         generations = generate_continuations(
             model, sp, examples, args.continuation_tokens, temperature, do_sample, args.device
         )
-        metrics = compute_generation_metrics(generations, references)
+        metrics = compute_generation_metrics(generations, references, sp)
         diversity = compute_diversity(generations, sp)
 
         qualitative = [
