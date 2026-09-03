@@ -50,7 +50,8 @@ one-line `cat part_* > original_filename` command to reconstruct it.
   - `public/train.txt`, split into 9 parts: https://drive.google.com/drive/folders/1uqY_1kgjf5_AFP9wc5_2hsd52MKkmDMZ
   - `manual/train.txt`, split into 3 parts: https://drive.google.com/drive/folders/1bvD4SqPUZB_32KqFAniQ3Pgsh7xRdxOP
   - Raw scraped data (`nepali_raw.tar.gz`): https://drive.google.com/drive/folders/1W2RqN42Md7ZTwHwGr8bqWchuBV01VXxd
-- Model H pretrained checkpoints: _TBD_ (Phase 2)
+- **Model H pretrained checkpoints**: https://drive.google.com/drive/folders/1BdxKBuIBNkYs02j6Ec66imVLLFAaNiaS
+  (`checkpoint_27999.pt`, final step of pretraining — val loss 3.3997, see [`report/phase2/hindi/`](report/phase2/hindi/) for full evaluation)
 - Model L pretrained checkpoints: _TBD_ (Phase 2)
 - Model H finetuned checkpoints: _TBD_ (Phase 3)
 - Model L finetuned checkpoints: _TBD_ (Phase 3)
