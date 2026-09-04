@@ -1,0 +1,386 @@
+[
+  {
+    "layer": 0,
+    "head": 0,
+    "entropy_nats": 3.418949604034424,
+    "mean_attention_distance": 25.843008041381836
+  },
+  {
+    "layer": 0,
+    "head": 1,
+    "entropy_nats": 4.356070041656494,
+    "mean_attention_distance": 56.78187561035156
+  },
+  {
+    "layer": 0,
+    "head": 2,
+    "entropy_nats": 3.946974039077759,
+    "mean_attention_distance": 38.00983428955078
+  },
+  {
+    "layer": 0,
+    "head": 3,
+    "entropy_nats": 4.053637981414795,
+    "mean_attention_distance": 40.71296310424805
+  },
+  {
+    "layer": 0,
+    "head": 4,
+    "entropy_nats": 4.297128677368164,
+    "mean_attention_distance": 75.2681884765625
+  },
+  {
+    "layer": 0,
+    "head": 5,
+    "entropy_nats": 3.822888135910034,
+    "mean_attention_distance": 29.90049171447754
+  },
+  {
+    "layer": 0,
+    "head": 6,
+    "entropy_nats": 4.077634334564209,
+    "mean_attention_distance": 39.41827392578125
+  },
+  {
+    "layer": 0,
+    "head": 7,
+    "entropy_nats": 3.9724857807159424,
+    "mean_attention_distance": 39.20113754272461
+  },
+  {
+    "layer": 1,
+    "head": 0,
+    "entropy_nats": 3.355003833770752,
+    "mean_attention_distance": 19.893281936645508
+  },
+  {
+    "layer": 1,
+    "head": 1,
+    "entropy_nats": 4.2430644035339355,
+    "mean_attention_distance": 60.78379821777344
+  },
+  {
+    "layer": 1,
+    "head": 2,
+    "entropy_nats": 3.733820915222168,
+    "mean_attention_distance": 32.06704330444336
+  },
+  {
+    "layer": 1,
+    "head": 3,
+    "entropy_nats": 3.5386552810668945,
+    "mean_attention_distance": 22.22970962524414
+  },
+  {
+    "layer": 1,
+    "head": 4,
+    "entropy_nats": 3.383394479751587,
+    "mean_attention_distance": 30.768320083618164
+  },
+  {
+    "layer": 1,
+    "head": 5,
+    "entropy_nats": 4.397861480712891,
+    "mean_attention_distance": 73.0525894165039
+  },
+  {
+    "layer": 1,
+    "head": 6,
+    "entropy_nats": 3.6141443252563477,
+    "mean_attention_distance": 26.26763153076172
+  },
+  {
+    "layer": 1,
+    "head": 7,
+    "entropy_nats": 4.204089164733887,
+    "mean_attention_distance": 81.7249755859375
+  },
+  {
+    "layer": 2,
+    "head": 0,
+    "entropy_nats": 3.0062496662139893,
+    "mean_attention_distance": 42.627098083496094
+  },
+  {
+    "layer": 2,
+    "head": 1,
+    "entropy_nats": 4.017650127410889,
+    "mean_attention_distance": 43.319114685058594
+  },
+  {
+    "layer": 2,
+    "head": 2,
+    "entropy_nats": 2.75216007232666,
+    "mean_attention_distance": 108.57992553710938
+  },
+  {
+    "layer": 2,
+    "head": 3,
+    "entropy_nats": 2.69045090675354,
+    "mean_attention_distance": 20.09697914123535
+  },
+  {
+    "layer": 2,
+    "head": 4,
+    "entropy_nats": 3.9194586277008057,
+    "mean_attention_distance": 30.695804595947266
+  },
+  {
+    "layer": 2,
+    "head": 5,
+    "entropy_nats": 2.4948039054870605,
+    "mean_attention_distance": 10.315732955932617
+  },
+  {
+    "layer": 2,
+    "head": 6,
+    "entropy_nats": 2.968188524246216,
+    "mean_attention_distance": 27.61979866027832
+  },
+  {
+    "layer": 2,
+    "head": 7,
+    "entropy_nats": 3.5450830459594727,
+    "mean_attention_distance": 99.89579010009766
+  },
+  {
+    "layer": 3,
+    "head": 0,
+    "entropy_nats": 2.3529083728790283,
+    "mean_attention_distance": 7.604231834411621
+  },
+  {
+    "layer": 3,
+    "head": 1,
+    "entropy_nats": 2.7993993759155273,
+    "mean_attention_distance": 15.228676795959473
+  },
+  {
+    "layer": 3,
+    "head": 2,
+    "entropy_nats": 1.3982086181640625,
+    "mean_attention_distance": 3.321392774581909
+  },
+  {
+    "layer": 3,
+    "head": 3,
+    "entropy_nats": 1.1364065408706665,
+    "mean_attention_distance": 2.0128843784332275
+  },
+  {
+    "layer": 3,
+    "head": 4,
+    "entropy_nats": 1.6559890508651733,
+    "mean_attention_distance": 4.080299377441406
+  },
+  {
+    "layer": 3,
+    "head": 5,
+    "entropy_nats": 1.746854543685913,
+    "mean_attention_distance": 6.695228576660156
+  },
+  {
+    "layer": 3,
+    "head": 6,
+    "entropy_nats": 3.923844575881958,
+    "mean_attention_distance": 35.27674865722656
+  },
+  {
+    "layer": 3,
+    "head": 7,
+    "entropy_nats": 2.0530917644500732,
+    "mean_attention_distance": 4.772023677825928
+  },
+  {
+    "layer": 4,
+    "head": 0,
+    "entropy_nats": 1.9084911346435547,
+    "mean_attention_distance": 5.265913963317871
+  },
+  {
+    "layer": 4,
+    "head": 1,
+    "entropy_nats": 2.3891093730926514,
+    "mean_attention_distance": 9.888372421264648
+  },
+  {
+    "layer": 4,
+    "head": 2,
+    "entropy_nats": 2.7380993366241455,
+    "mean_attention_distance": 15.392922401428223
+  },
+  {
+    "layer": 4,
+    "head": 3,
+    "entropy_nats": 1.5617802143096924,
+    "mean_attention_distance": 4.213158130645752
+  },
+  {
+    "layer": 4,
+    "head": 4,
+    "entropy_nats": 1.7921526432037354,
+    "mean_attention_distance": 4.7744269371032715
+  },
+  {
+    "layer": 4,
+    "head": 5,
+    "entropy_nats": 1.4036648273468018,
+    "mean_attention_distance": 4.137894153594971
+  },
+  {
+    "layer": 4,
+    "head": 6,
+    "entropy_nats": 2.7736265659332275,
+    "mean_attention_distance": 12.164307594299316
+  },
+  {
+    "layer": 4,
+    "head": 7,
+    "entropy_nats": 3.0096638202667236,
+    "mean_attention_distance": 19.3485164642334
+  },
+  {
+    "layer": 5,
+    "head": 0,
+    "entropy_nats": 2.487365245819092,
+    "mean_attention_distance": 10.855642318725586
+  },
+  {
+    "layer": 5,
+    "head": 1,
+    "entropy_nats": 1.8137704133987427,
+    "mean_attention_distance": 6.486900329589844
+  },
+  {
+    "layer": 5,
+    "head": 2,
+    "entropy_nats": 1.154931664466858,
+    "mean_attention_distance": 3.3469254970550537
+  },
+  {
+    "layer": 5,
+    "head": 3,
+    "entropy_nats": 2.0767431259155273,
+    "mean_attention_distance": 7.731419563293457
+  },
+  {
+    "layer": 5,
+    "head": 4,
+    "entropy_nats": 2.1957571506500244,
+    "mean_attention_distance": 9.18787956237793
+  },
+  {
+    "layer": 5,
+    "head": 5,
+    "entropy_nats": 3.213202714920044,
+    "mean_attention_distance": 33.3165168762207
+  },
+  {
+    "layer": 5,
+    "head": 6,
+    "entropy_nats": 2.1748712062835693,
+    "mean_attention_distance": 12.018168449401855
+  },
+  {
+    "layer": 5,
+    "head": 7,
+    "entropy_nats": 0.4415644109249115,
+    "mean_attention_distance": 8.228803634643555
+  },
+  {
+    "layer": 6,
+    "head": 0,
+    "entropy_nats": 2.620577573776245,
+    "mean_attention_distance": 56.62846374511719
+  },
+  {
+    "layer": 6,
+    "head": 1,
+    "entropy_nats": 2.1099863052368164,
+    "mean_attention_distance": 11.40145206451416
+  },
+  {
+    "layer": 6,
+    "head": 2,
+    "entropy_nats": 2.4108755588531494,
+    "mean_attention_distance": 65.92800903320312
+  },
+  {
+    "layer": 6,
+    "head": 3,
+    "entropy_nats": 2.4683468341827393,
+    "mean_attention_distance": 27.24895477294922
+  },
+  {
+    "layer": 6,
+    "head": 4,
+    "entropy_nats": 2.520101308822632,
+    "mean_attention_distance": 34.77243423461914
+  },
+  {
+    "layer": 6,
+    "head": 5,
+    "entropy_nats": 3.2474365234375,
+    "mean_attention_distance": 32.072601318359375
+  },
+  {
+    "layer": 6,
+    "head": 6,
+    "entropy_nats": 2.144960641860962,
+    "mean_attention_distance": 74.58576965332031
+  },
+  {
+    "layer": 6,
+    "head": 7,
+    "entropy_nats": 2.780299663543701,
+    "mean_attention_distance": 18.614669799804688
+  },
+  {
+    "layer": 7,
+    "head": 0,
+    "entropy_nats": 3.5135040283203125,
+    "mean_attention_distance": 43.18724822998047
+  },
+  {
+    "layer": 7,
+    "head": 1,
+    "entropy_nats": 3.4767332077026367,
+    "mean_attention_distance": 45.21369934082031
+  },
+  {
+    "layer": 7,
+    "head": 2,
+    "entropy_nats": 3.132026195526123,
+    "mean_attention_distance": 45.95978546142578
+  },
+  {
+    "layer": 7,
+    "head": 3,
+    "entropy_nats": 2.9943253993988037,
+    "mean_attention_distance": 35.25016403198242
+  },
+  {
+    "layer": 7,
+    "head": 4,
+    "entropy_nats": 3.357656240463257,
+    "mean_attention_distance": 43.61930465698242
+  },
+  {
+    "layer": 7,
+    "head": 5,
+    "entropy_nats": 3.1756978034973145,
+    "mean_attention_distance": 50.965545654296875
+  },
+  {
+    "layer": 7,
+    "head": 6,
+    "entropy_nats": 3.2903964519500732,
+    "mean_attention_distance": 53.84208679199219
+  },
+  {
+    "layer": 7,
+    "head": 7,
+    "entropy_nats": 3.0593490600585938,
+    "mean_attention_distance": 57.17390823364258
+  }
+]
