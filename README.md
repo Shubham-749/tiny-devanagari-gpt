@@ -52,7 +52,8 @@ one-line `cat part_* > original_filename` command to reconstruct it.
   - Raw scraped data (`nepali_raw.tar.gz`): https://drive.google.com/drive/folders/1W2RqN42Md7ZTwHwGr8bqWchuBV01VXxd
 - **Model H pretrained checkpoints**: https://drive.google.com/drive/folders/1BdxKBuIBNkYs02j6Ec66imVLLFAaNiaS
   (`checkpoint_27999.pt`, final step of pretraining — val loss 3.3997, see [`report/phase2/hindi/`](report/phase2/hindi/) for full evaluation)
-- Model L pretrained checkpoints: _TBD_ (Phase 2)
+- **Model L pretrained checkpoints**: https://drive.google.com/drive/folders/1WMd7T1ijI9gALwpntxLPrinfySR58XRZ
+  (`checkpoint_28000.pt`, final step of pretraining — val loss 3.5812, see [`report/phase2/nepali/`](report/phase2/nepali/) for full evaluation)
 - Model H finetuned checkpoints: _TBD_ (Phase 3)
 - Model L finetuned checkpoints: _TBD_ (Phase 3)
 
