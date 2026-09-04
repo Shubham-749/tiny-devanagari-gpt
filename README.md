@@ -68,5 +68,5 @@ Phase 2/3 steps will be added here as those phases land.
 ## Phase status
 
 - [x] Phase 1 — Data collection & tokenizer construction (due 19 Aug 2026) — see [`report/phase1_report.md`](report/phase1_report.md)
-- [ ] Phase 2 — Model implementation, pretraining, evaluation (due 5 Sep 2026)
+- [x] Phase 2 — Model implementation, pretraining, evaluation (due 5 Sep 2026) — see [`report/phase2_report.md`](report/phase2_report.md)
 - [ ] Phase 3 — Reasoning finetuning, attention analysis, final report (due 16 Sep 2026)
