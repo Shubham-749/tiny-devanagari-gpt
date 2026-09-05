@@ -1,0 +1,328 @@
+{
+  "checkpoint": "hindi/finetune/checkpoints/checkpoint_560.pt",
+  "checkpoint_step": 560,
+  "test_a": {
+    "n": 800,
+    "accuracy": 0.73375,
+    "accuracy_by_tier": {
+      "1": {
+        "accuracy": 0.9963768115942029,
+        "n": 276
+      },
+      "2": {
+        "accuracy": 0.9822695035460993,
+        "n": 282
+      },
+      "3": {
+        "accuracy": 0.1446280991735537,
+        "n": 242
+      }
+    },
+    "correct_examples": [
+      {
+        "prompt": "तनु की कीमत दिनेश से ज़्यादा है। कौन छोटा है?",
+        "expected": "दिनेश",
+        "predicted": "दिनेश",
+        "tier": 1,
+        "template_id": "t1_forward"
+      },
+      {
+        "prompt": "विजय का वज़न संजय से ज़्यादा है। कौन छोटा है?",
+        "expected": "संजय",
+        "predicted": "संजय",
+        "tier": 1,
+        "template_id": "t1_forward"
+      },
+      {
+        "prompt": "संजय की लंबाई पूजा से ज़्यादा है। पूजा की लंबाई दिनेश से ज़्यादा है। तीनों में सबसे लंबा कौन है?",
+        "expected": "संजय",
+        "predicted": "संजय",
+        "tier": 2,
+        "template_id": "t2_superlative"
+      },
+      {
+        "prompt": "दिनेश की कीमत काजल से ज़्यादा है। काजल की कीमत विजय से ज़्यादा है। तीनों में सबसे सस्ता कौन है?",
+        "expected": "विजय",
+        "predicted": "विजय",
+        "tier": 2,
+        "template_id": "t2_superlative"
+      },
+      {
+        "prompt": "सीमा की कीमत संजय से ज़्यादा है। संजय की कीमत काजल से ज़्यादा है। तीनों में सबसे सस्ता कौन है?",
+        "expected": "काजल",
+        "predicted": "काजल",
+        "tier": 2,
+        "template_id": "t2_superlative"
+      },
+      {
+        "prompt": "सीमा का वज़न विजय से ज़्यादा है। विजय का वज़न अनिल से ज़्यादा है। तीनों में सबसे भारी कौन है?",
+        "expected": "सीमा",
+        "predicted": "सीमा",
+        "tier": 2,
+        "template_id": "t2_superlative"
+      },
+      {
+        "prompt": "संजय की उम्र रोहित से ज़्यादा है। रोहित की उम्र पूजा से ज़्यादा है। तीनों में सबसे बड़ा कौन है?",
+        "expected": "संजय",
+        "predicted": "संजय",
+        "tier": 2,
+        "template_id": "t2_superlative"
+      },
+      {
+        "prompt": "पूजा की लंबाई 156 सेंटीमीटर है। तनु की लंबाई 156 सेंटीमीटर है। कौन बड़ा है?",
+        "expected": "बराबर",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "दिनेश की कीमत सीमा से ज़्यादा है। सीमा की कीमत तनु से ज़्यादा है। तीनों में सबसे सस्ता कौन है?",
+        "expected": "तनु",
+        "predicted": "तनु",
+        "tier": 2,
+        "template_id": "t2_superlative"
+      },
+      {
+        "prompt": "काजल की मात्रा संजय से ज़्यादा है। कौन छोटा है?",
+        "expected": "संजय",
+        "predicted": "संजय",
+        "tier": 1,
+        "template_id": "t1_forward"
+      }
+    ],
+    "incorrect_examples": [
+      {
+        "prompt": "सीमा की मात्रा 81 इकाई है। पूजा की मात्रा 258 इकाई है। कौन बड़ा है?",
+        "expected": "पूजा",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "विजय की उम्र 72 साल है। पूजा की उम्र 67 साल है। कौन छोटा है?",
+        "expected": "पूजा",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "संजय का वज़न 80 किलोग्राम है। काजल का वज़न 28 किलोग्राम है। कौन छोटा है?",
+        "expected": "काजल",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "अनु की उम्र 83 साल है। सीमा की उम्र 34 साल है। कौन छोटा है?",
+        "expected": "सीमा",
+        "predicted": "रेखा",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "तनु की उम्र 13 साल है। पूजा की उम्र 63 साल है। कौन बड़ा है?",
+        "expected": "पूजा",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "अनिल की मात्रा 365 इकाई है। सीमा की मात्रा 162 इकाई है। कौन छोटा है?",
+        "expected": "सीमा",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "सीमा की मात्रा 201 इकाई है। तनु की मात्रा 174 इकाई है। कौन छोटा है?",
+        "expected": "तनु",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "रोहित की मात्रा 492 इकाई है। अनु की मात्रा 372 इकाई है। कौन छोटा है?",
+        "expected": "अनु",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "सीमा की लंबाई 177 सेंटीमीटर है। पूजा की लंबाई 154 सेंटीमीटर है। कौन बड़ा है?",
+        "expected": "सीमा",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      },
+      {
+        "prompt": "पूजा की कीमत 386 रुपये है। तनु की कीमत 3279 रुपये है। कौन बड़ा है?",
+        "expected": "तनु",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_forward"
+      }
+    ]
+  },
+  "test_b": {
+    "n": 800,
+    "accuracy": 0.51625,
+    "accuracy_by_tier": {
+      "1": {
+        "accuracy": 0.15555555555555556,
+        "n": 270
+      },
+      "2": {
+        "accuracy": 1.0,
+        "n": 257
+      },
+      "3": {
+        "accuracy": 0.4175824175824176,
+        "n": 273
+      }
+    },
+    "correct_examples": [
+      {
+        "prompt": "आर्यन की मात्रा 41 इकाई है। अवनी की मात्रा 348 इकाई है। कौन बड़ा है?",
+        "expected": "अवनी",
+        "predicted": "अवनी",
+        "tier": 3,
+        "template_id": "t3_reverse"
+      },
+      {
+        "prompt": "करण का वज़न 56 किलोग्राम है। सुरेश का वज़न 111 किलोग्राम है। कौन छोटा है?",
+        "expected": "करण",
+        "predicted": "करण",
+        "tier": 3,
+        "template_id": "t3_reverse"
+      },
+      {
+        "prompt": "नमन का वज़न इशिता से ज़्यादा है। इशिता का वज़न सुनील से ज़्यादा है। नमन और सुनील में से कौन बड़ा है?",
+        "expected": "नमन",
+        "predicted": "नमन",
+        "tier": 2,
+        "template_id": "t2_transitive_pair"
+      },
+      {
+        "prompt": "महेश की मात्रा अवनी से ज़्यादा है। अवनी की मात्रा राम से ज़्यादा है। महेश और राम में से कौन बड़ा है?",
+        "expected": "महेश",
+        "predicted": "महेश",
+        "tier": 2,
+        "template_id": "t2_transitive_pair"
+      },
+      {
+        "prompt": "सुनील का वज़न अवनी से ज़्यादा है। अवनी का वज़न अमित से ज़्यादा है। सुनील और अमित में से कौन बड़ा है?",
+        "expected": "सुनील",
+        "predicted": "सुनील",
+        "tier": 2,
+        "template_id": "t2_transitive_pair"
+      },
+      {
+        "prompt": "सोहन का वज़न 109 किलोग्राम है। मीना का वज़न 10 किलोग्राम है। कौन बड़ा है?",
+        "expected": "सोहन",
+        "predicted": "सोहन",
+        "tier": 3,
+        "template_id": "t3_reverse"
+      },
+      {
+        "prompt": "मीना की कीमत जिया से ज़्यादा है। जिया की कीमत वंदना से ज़्यादा है। मीना और वंदना में से कौन बड़ा है?",
+        "expected": "मीना",
+        "predicted": "मीना",
+        "tier": 2,
+        "template_id": "t2_transitive_pair"
+      },
+      {
+        "prompt": "अंजलि की उम्र 54 साल है। विकास की उम्र 34 साल है। कौन छोटा है?",
+        "expected": "विकास",
+        "predicted": "विकास",
+        "tier": 3,
+        "template_id": "t3_reverse"
+      },
+      {
+        "prompt": "शालिनी का वज़न दीपा से ज़्यादा है। दीपा का वज़न नमन से ज़्यादा है। शालिनी और नमन में से कौन बड़ा है?",
+        "expected": "शालिनी",
+        "predicted": "शालिनी",
+        "tier": 2,
+        "template_id": "t2_transitive_pair"
+      },
+      {
+        "prompt": "गीता की कीमत महेश से ज़्यादा है। महेश की कीमत अजय से ज़्यादा है। गीता और अजय में से कौन बड़ा है?",
+        "expected": "गीता",
+        "predicted": "गीता",
+        "tier": 2,
+        "template_id": "t2_transitive_pair"
+      }
+    ],
+    "incorrect_examples": [
+      {
+        "prompt": "आर्यन की लंबाई मोहन से कम है। कौन छोटा है?",
+        "expected": "आर्यन",
+        "predicted": "मोहन",
+        "tier": 1,
+        "template_id": "t1_reverse"
+      },
+      {
+        "prompt": "इशिता की मात्रा महेश से कम है। कौन बड़ा है?",
+        "expected": "महेश",
+        "predicted": "इशिता",
+        "tier": 1,
+        "template_id": "t1_reverse"
+      },
+      {
+        "prompt": "आर्यन की कीमत 35 रुपये है। राजेश की कीमत 3798 रुपये है। कौन छोटा है?",
+        "expected": "आर्यन",
+        "predicted": "बराबर",
+        "tier": 3,
+        "template_id": "t3_reverse"
+      },
+      {
+        "prompt": "वंदना का वज़न सुरेश से कम है। कौन बड़ा है?",
+        "expected": "सुरेश",
+        "predicted": "वंदना",
+        "tier": 1,
+        "template_id": "t1_reverse"
+      },
+      {
+        "prompt": "कविता की उम्र 48 साल है। रेखा की उम्र 5 साल है। कौन बड़ा है?",
+        "expected": "कविता",
+        "predicted": "रेखा",
+        "tier": 3,
+        "template_id": "t3_reverse"
+      },
+      {
+        "prompt": "अंजलि का वज़न 12 किलोग्राम है। ममता का वज़न 61 किलोग्राम है। कौन छोटा है?",
+        "expected": "अंजलि",
+        "predicted": "ममता",
+        "tier": 3,
+        "template_id": "t3_reverse"
+      },
+      {
+        "prompt": "नमन का वज़न रीता से कम है। कौन बड़ा है?",
+        "expected": "रीता",
+        "predicted": "नमन",
+        "tier": 1,
+        "template_id": "t1_reverse"
+      },
+      {
+        "prompt": "ईशान की मात्रा 488 इकाई है। करण की मात्रा 302 इकाई है। कौन बड़ा है?",
+        "expected": "ईशान",
+        "predicted": "करण",
+        "tier": 3,
+        "template_id": "t3_reverse"
+      },
+      {
+        "prompt": "अमित की कीमत 894 रुपये है। इशिता की कीमत 2372 रुपये है। कौन बड़ा है?",
+        "expected": "इशिता",
+        "predicted": "अमित",
+        "tier": 3,
+        "template_id": "t3_reverse"
+      },
+      {
+        "prompt": "कबीर की लंबाई जिया से कम है। कौन छोटा है?",
+        "expected": "कबीर",
+        "predicted": "जिया",
+        "tier": 1,
+        "template_id": "t1_reverse"
+      }
+    ]
+  }
+}
