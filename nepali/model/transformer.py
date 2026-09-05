@@ -215,17 +215,22 @@ class GPTLanguageModel(nn.Module):
             n -= self.lm_head.weight.numel()
         return n
 
-    def forward(self, idx: torch.Tensor, targets: torch.Tensor = None):
+    def forward(self, idx: torch.Tensor, targets: torch.Tensor = None, ignore_index: int = -100):
         """
         idx:     (B, T) input token ids, T <= config.context_length
         targets: optional (B, T) token ids, each targets[:, t] being the token
                  that should follow idx[:, t] (i.e. targets is idx shifted left
                  by one position -- that shift is done by the caller's
                  dataloader, not here)
+        ignore_index: target positions equal to this value contribute no loss.
+                 Pretraining never sets this (every position is a real next-token
+                 target); finetuning on prompt+answer pairs uses it to mask out
+                 the prompt span so only answer tokens are learned from.
 
         Returns: (logits, loss)
           logits: (B, T, vocab_size)
-          loss:   scalar cross-entropy, or None if targets is None
+          loss:   scalar cross-entropy over non-ignored positions, or None if
+                  targets is None
         """
         B, T = idx.shape
         assert T <= self.config.context_length, (
@@ -244,7 +249,9 @@ class GPTLanguageModel(nn.Module):
 
         loss = None
         if targets is not None:
-            loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1))
+            loss = F.cross_entropy(
+                logits.reshape(-1, logits.size(-1)), targets.reshape(-1), ignore_index=ignore_index
+            )
 
         return logits, loss
 
