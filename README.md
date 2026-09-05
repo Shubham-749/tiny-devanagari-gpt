@@ -54,8 +54,10 @@ one-line `cat part_* > original_filename` command to reconstruct it.
   (`checkpoint_27999.pt`, final step of pretraining — val loss 3.3997, see [`report/phase2/hindi/`](report/phase2/hindi/) for full evaluation)
 - **Model L pretrained checkpoints**: https://drive.google.com/drive/folders/1WMd7T1ijI9gALwpntxLPrinfySR58XRZ
   (`checkpoint_28000.pt`, final step of pretraining — val loss 3.5812, see [`report/phase2/nepali/`](report/phase2/nepali/) for full evaluation)
-- Model H finetuned checkpoints: _TBD_ (Phase 3)
-- Model L finetuned checkpoints: _TBD_ (Phase 3)
+- **Model H finetuned checkpoints**: https://drive.google.com/drive/folders/1Z34MJ0Wum6xhC8sm5pJUImmtgtwxGYbU
+  (`checkpoint_560.pt`, reasoning-finetuned from `checkpoint_27999.pt` — 73.4%/51.6% test_a/test_b accuracy, see [`report/phase3/hindi/`](report/phase3/hindi/) for full evaluation)
+- **Model L finetuned checkpoints**: https://drive.google.com/drive/folders/1Y-6oDpwj_zEuuiE2IAEPpcIeMtJFJgIt
+  (`checkpoint_560.pt`, reasoning-finetuned from `checkpoint_28000.pt` — 60.8%/50.9% test_a/test_b accuracy, see [`report/phase3/nepali/`](report/phase3/nepali/) for full evaluation)
 
 ## Reproduction steps
 
