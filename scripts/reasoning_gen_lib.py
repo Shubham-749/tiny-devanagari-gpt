@@ -53,8 +53,21 @@ class LanguageReasoningConfig:
     question_who_between: str  # takes 2 positional {} slots for the two entity names
     question_superlative_template: str  # takes 1 positional {} slot for the superlative phrase
     answer_equal: str  # e.g. "बराबर"
+    attach_possessive: bool = False  # True for Nepali ("रामको"), False for Hindi ("राम की")
     heldout_name_frac: float = 0.2
     equal_trap_prob: float = 0.15
+
+
+def _possessive_phrase(cfg: "LanguageReasoningConfig", entity: str, domain: Domain) -> str:
+    """Combine an entity name with the domain's possessive marker.
+
+    Nepali agglutinates the possessive postposition onto the noun ("रामको"),
+    while Hindi keeps it as a separate word ("राम की") -- a real typological
+    difference between the two languages, not just a spacing style choice.
+    """
+    if cfg.attach_possessive:
+        return f"{entity}{domain.possessive}"
+    return f"{entity} {domain.possessive}"
 
 
 @dataclass
@@ -86,13 +99,13 @@ def _gen_tier1(rng: random.Random, cfg: LanguageReasoningConfig, domain: Domain,
     question = cfg.question_who_bigger if ask_bigger else cfg.question_who_smaller
 
     if equal:
-        text = f"{a} {cfg.and_word} {b} {domain.possessive} {domain.noun} बराबर {cfg.copula}।"
+        text = f"{a} {cfg.and_word} {_possessive_phrase(cfg, b, domain)} {domain.noun} बराबर {cfg.copula}।"
         answer = cfg.answer_equal
     elif variant == "forward":
-        text = f"{a} {domain.possessive} {domain.noun} {b} {cfg.than_word} {domain.bigger_word} {cfg.copula}।"
+        text = f"{_possessive_phrase(cfg, a, domain)} {domain.noun} {b} {cfg.than_word} {domain.bigger_word} {cfg.copula}।"
         answer = a if ask_bigger else b
     else:  # "reverse" -- same fact, B stated first, smaller-word phrasing
-        text = f"{b} {domain.possessive} {domain.noun} {a} {cfg.than_word} {domain.smaller_word} {cfg.copula}।"
+        text = f"{_possessive_phrase(cfg, b, domain)} {domain.noun} {a} {cfg.than_word} {domain.smaller_word} {cfg.copula}।"
         answer = a if ask_bigger else b
 
     return Example(1, f"t1_{variant}", domain.key, [a, b], text, question, answer)
@@ -101,8 +114,8 @@ def _gen_tier1(rng: random.Random, cfg: LanguageReasoningConfig, domain: Domain,
 def _gen_tier2(rng: random.Random, cfg: LanguageReasoningConfig, domain: Domain,
                names: list[str], variant: str) -> Example:
     a, b, c = rng.sample(names, 3)  # established order: a > b > c
-    fact = f"{a} {domain.possessive} {domain.noun} {b} {cfg.than_word} {domain.bigger_word} {cfg.copula}। " \
-           f"{b} {domain.possessive} {domain.noun} {c} {cfg.than_word} {domain.bigger_word} {cfg.copula}।"
+    fact = f"{_possessive_phrase(cfg, a, domain)} {domain.noun} {b} {cfg.than_word} {domain.bigger_word} {cfg.copula}। " \
+           f"{_possessive_phrase(cfg, b, domain)} {domain.noun} {c} {cfg.than_word} {domain.bigger_word} {cfg.copula}।"
 
     if variant == "superlative":
         ask_bigger = rng.random() < 0.5
@@ -128,8 +141,8 @@ def _gen_tier3(rng: random.Random, cfg: LanguageReasoningConfig, domain: Domain,
     ask_bigger = rng.random() < 0.5
     question = cfg.question_who_bigger if ask_bigger else cfg.question_who_smaller
 
-    s_a = f"{a} {domain.possessive} {domain.noun} {val_a} {domain.unit} {cfg.copula}।"
-    s_b = f"{b} {domain.possessive} {domain.noun} {val_b} {domain.unit} {cfg.copula}।"
+    s_a = f"{_possessive_phrase(cfg, a, domain)} {domain.noun} {val_a} {domain.unit} {cfg.copula}।"
+    s_b = f"{_possessive_phrase(cfg, b, domain)} {domain.noun} {val_b} {domain.unit} {cfg.copula}।"
     text = f"{s_a} {s_b}" if variant == "forward" else f"{s_b} {s_a}"
 
     if equal:

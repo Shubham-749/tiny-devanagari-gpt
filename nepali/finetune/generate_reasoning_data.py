@@ -40,6 +40,7 @@ CONFIG = LanguageReasoningConfig(
     than_word="भन्दा",
     and_word="र",
     copula="छ",
+    attach_possessive=True,
     question_who_bigger="को ठूलो छ?",
     question_who_smaller="को सानो छ?",
     question_who_between="{0} र {1} मध्ये को ठूलो छ?",
