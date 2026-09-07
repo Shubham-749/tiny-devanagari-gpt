@@ -13,7 +13,7 @@ vocabulary, or weights between the two.
 |---|---|---|
 | 1 | Transformer architecture implementation | `hindi/model/transformer.py`, `nepali/model/transformer.py` |
 | 2 | Pretraining script (from scratch, checkpoint-resume) | `hindi/train/train.py`, `nepali/train/train.py`, `*/train/checkpoint.py` |
-| 3 | Pretrained checkpoints (one per language) | Google Drive, linked from [`README.md`](../README.md#google-drive-links-large-artifacts) — too large for git |
+| 3 | Pretrained checkpoints (one per language) | Google Drive — too large for git. Model H: https://drive.google.com/drive/folders/1BdxKBuIBNkYs02j6Ec66imVLLFAaNiaS (`checkpoint_27999.pt`). Model L: https://drive.google.com/drive/folders/1WMd7T1ijI9gALwpntxLPrinfySR58XRZ (`checkpoint_28000.pt`). Also linked from [`README.md`](../README.md#google-drive-links-large-artifacts) |
 | 4 | Intrinsic evaluation (perplexity, bits-per-byte) | `hindi/eval/intrinsic_metrics.py`, `nepali/eval/intrinsic_metrics.py` → `report/phase2/{hindi,nepali}/intrinsic_metrics.json` |
 | 5 | Generation quality evaluation (BLEU/chrF/ROUGE-L + diversity) | `hindi/eval/generation_eval.py`, `nepali/eval/generation_eval.py` → `report/phase2/{hindi,nepali}/generation_eval.json` |
 | 6 | Attention analysis (heatmaps, entropy, mean attention distance) | `hindi/eval/attention_analysis.py`, `nepali/eval/attention_analysis.py` → `report/phase2/{hindi,nepali}/attention/` |
@@ -274,5 +274,11 @@ python hindi/eval/plot_loss_curve.py \
     --log-path hindi/train/logs/train_log.csv --out report/phase2/hindi/loss_curve.png
 ```
 
-(Nepali follows the identical sequence with `nepali/` paths and `checkpoint_28000.pt`.) Pretrained
-checkpoints for both languages are on Google Drive — see the top-level [`README.md`](../README.md#google-drive-links-large-artifacts).
+(Nepali follows the identical sequence with `nepali/` paths and `checkpoint_28000.pt`.)
+
+**Pretrained checkpoint links (Google Drive):**
+- Model H (Hindi), `checkpoint_27999.pt`: https://drive.google.com/drive/folders/1BdxKBuIBNkYs02j6Ec66imVLLFAaNiaS
+- Model L (Nepali), `checkpoint_28000.pt`: https://drive.google.com/drive/folders/1WMd7T1ijI9gALwpntxLPrinfySR58XRZ
+
+(Also linked from the top-level [`README.md`](../README.md#google-drive-links-large-artifacts), alongside
+the raw/processed corpora and tokenizer links from Phase 1.)
