@@ -50,11 +50,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--log-path", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--title", default="Model H (Hindi) pretraining loss")
     args = parser.parse_args()
 
     rows = load_log(args.log_path)
     print(f"{len(rows['train'][0])} train rows, {len(rows['val'][0])} val rows")
-    plot_loss_curve(rows, args.out)
+    plot_loss_curve(rows, args.out, title=args.title)
     print(f"wrote {args.out}")
 
 

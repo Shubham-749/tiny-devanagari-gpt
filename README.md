@@ -65,10 +65,14 @@ Phase 1 (data collection, cleaning, splits, tokenizers): see [`report/phase1_rep
 for the full command sequence, or run the manual scrapers under `hindi/data/raw/` / `nepali/data/raw/`,
 then `scripts/process_fineweb_parquet.py`, `scripts/build_corpus.py`, and `scripts/train_tokenizer.py` in that order.
 
-Phase 2/3 steps will be added here as those phases land.
+Phase 2 (model implementation, pretraining, evaluation): see [`report/phase2_report.md`](report/phase2_report.md) §9
+for the full command sequence.
+
+Phase 3 (reasoning data generation, finetuning, accuracy eval, attention comparison): see
+[`report/phase3_report.md`](report/phase3_report.md) §9 for the full command sequence.
 
 ## Phase status
 
 - [x] Phase 1 — Data collection & tokenizer construction (due 19 Aug 2026) — see [`report/phase1_report.md`](report/phase1_report.md)
-- [x] Phase 2 — Model implementation, pretraining, evaluation (due 5 Sep 2026) — see [`report/phase2_report.md`](report/phase2_report.md)
-- [ ] Phase 3 — Reasoning finetuning, attention analysis, final report (due 16 Sep 2026)
+- [x] Phase 2 — Model implementation, pretraining, evaluation (due 5 Sep 2026, extended to 7 Sep 2026) — see [`report/phase2_report.md`](report/phase2_report.md)
+- [x] Phase 3 — Reasoning finetuning, attention analysis, final report (due 16 Sep 2026) — see [`report/phase3_report.md`](report/phase3_report.md)
