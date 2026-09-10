@@ -14,7 +14,7 @@ Phase 3's report cover the full pipeline, not just this phase's new work.
 | # | Required deliverable | Location |
 |---|---|---|
 | 1 | Reasoning data generation scripts | `scripts/reasoning_gen_lib.py` (shared engine), `hindi/finetune/generate_reasoning_data.py`, `nepali/finetune/generate_reasoning_data.py` |
-| 2 | Finetuning code + configs | `hindi/finetune/reasoning_dataset.py`, `hindi/finetune/train.py` (same for `nepali/`); architecture config reused from Phase 2 (`*/configs/model_{h,l}.json`) since finetuning doesn't change the model shape |
+| 2 | Finetuning code + configs | `hindi/finetune/reasoning_dataset.py`, `hindi/finetune/train.py` (same for `nepali/`); finetune hyperparameters in `hindi/configs/finetune_h.json` / `nepali/configs/finetune_l.json` (loaded via `train.py --finetune-config`, CLI flags override); model architecture reused from Phase 2's `*/configs/model_{h,l}.json` since finetuning doesn't change the model shape |
 | 3 | Finetuned checkpoints (Drive links) | Model H: https://drive.google.com/drive/folders/1Z34MJ0Wum6xhC8sm5pJUImmtgtwxGYbU · Model L: https://drive.google.com/drive/folders/1Y-6oDpwj_zEuuiE2IAEPpcIeMtJFJgIt (also in top-level [`README.md`](../README.md#google-drive-links-large-artifacts)) |
 | 4 | Finetuning logs / loss curves | `hindi/finetune/logs/finetune_log.csv` → `report/phase3/hindi/finetune_loss_curve.png` (same for `nepali/`) |
 | 5 | Reasoning accuracy / exact-match results | `hindi/finetune/eval_reasoning.py` → `report/phase3/{hindi,nepali}/reasoning_eval_{pretrained,finetuned}.json` |
@@ -90,11 +90,14 @@ turn out to be quite different.
   -100` parameter for this (standard PyTorch convention). The default never triggers during pretraining
   (ordinary next-token targets have no ignored positions), confirmed via both languages'
   `model/sanity_check.py` still passing unmodified after the change.
-- Hyperparameters: batch size 32, 3 epochs (561 steps over the 6,000-example train split), AdamW
-  lr `5e-5`, weight decay `0.01`, linear warmup over 50 steps then cosine decay, gradient clipping at
-  norm 1.0.
+- Hyperparameters (recorded in `hindi/configs/finetune_h.json` / `nepali/configs/finetune_l.json`,
+  identical for both languages): batch size 32, 3 epochs (561 steps over the 6,000-example train
+  split), AdamW lr `5e-5`, weight decay `0.01`, linear warmup over 50 steps then cosine decay, gradient
+  clipping at norm 1.0.
 - Checkpointing: identical resumable format to pretraining (weights + optimizer + scheduler + step +
-  config), verified by an actual interrupt-and-resume test before the real run (see §8).
+  config), and each checkpoint also bundles the finetune hyperparameters in its `config` payload so a
+  run is fully reproducible from the checkpoint alone. Verified by an actual interrupt-and-resume test
+  before the real run (see §8).
 - Compute: run **locally** (this machine's Apple Silicon GPU via PyTorch's MPS backend), not Kaggle —
   the dataset is small enough (561 steps vs. Phase 2's 28,000) that a Kaggle GPU session wasn't needed;
   each language finished in about 4 minutes.
@@ -341,6 +344,11 @@ where and when the resource-tier gap actually appears.
 - A ~1.4% duplicate-prompt rate exists within each language's 6,000-example train set (small
   combinatorial space of 40 names × 5 domains × a few template variants) — cosmetic, not corrected, since
   deduplicating would have added generator complexity disproportionate to the effect size.
+- The uploaded finetuned checkpoints were trained with `train.py`'s argparse defaults, which are the
+  exact values now recorded in `configs/finetune_{h,l}.json` — so the checkpoints themselves predate
+  the `--finetune-config` wiring and don't carry the bundled-hyperparameter metadata that a fresh run
+  would. The hyperparameters are unchanged and fully documented (in those JSON configs, §3.1, and §9);
+  re-running purely to embed the metadata wasn't worth the compute.
 
 ---
 
@@ -355,7 +363,8 @@ python nepali/finetune/generate_reasoning_data.py
 python hindi/finetune/train.py \
     --init-checkpoint hindi/train/checkpoints/checkpoint_27999.pt \
     --data-dir hindi/data/processed/reasoning --config hindi/configs/model_h.json \
-    --tokenizer hindi/tokenizer/hindi_bpe.model --ckpt-dir hindi/finetune/checkpoints --epochs 3
+    --tokenizer hindi/tokenizer/hindi_bpe.model --ckpt-dir hindi/finetune/checkpoints \
+    --finetune-config hindi/configs/finetune_h.json
 
 # Reasoning accuracy (run once per checkpoint to compare pretrained vs. finetuned)
 python hindi/finetune/eval_reasoning.py \

@@ -1,0 +1,12 @@
+{
+  "batch_size": 32,
+  "epochs": 3,
+  "max_len": 48,
+  "lr": 5e-05,
+  "weight_decay": 0.01,
+  "warmup_steps": 50,
+  "grad_clip": 1.0,
+  "eval_interval": 50,
+  "ckpt_interval": 200,
+  "keep_checkpoints": 3
+}

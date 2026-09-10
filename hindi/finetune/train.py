@@ -24,6 +24,7 @@ at most one --ckpt-interval of progress.
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -64,6 +65,10 @@ def main() -> None:
         help="Phase 2 pretrained checkpoint; only used if --ckpt-dir has no finetune checkpoint yet",
     )
     parser.add_argument("--log-path", default=None, help="default: <ckpt-dir>/../logs/finetune_log.csv")
+    parser.add_argument(
+        "--finetune-config", default=None,
+        help="JSON of finetune hyperparameters (configs/finetune_h.json); any CLI flag given explicitly overrides it",
+    )
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--max-len", type=int, default=48)
@@ -77,13 +82,31 @@ def main() -> None:
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--push-to-drive", action="store_true")
     parser.add_argument("--drive-folder-id", default=None)
+
+    # Two-pass parse: read --finetune-config first, fold its values in as
+    # defaults, then re-parse so any explicitly-passed CLI flag still wins.
+    args, _ = parser.parse_known_args()
+    finetune_hparams = {}
+    if args.finetune_config:
+        with open(args.finetune_config) as f:
+            finetune_hparams = json.load(f)
+        parser.set_defaults(**finetune_hparams)
     args = parser.parse_args()
 
     log_path = args.log_path or os.path.join(args.ckpt_dir, "..", "logs", "finetune_log.csv")
     logger = CsvLogger(log_path)
 
     config = GPTConfig.from_json(args.config)
+    # Bundle the architecture config AND the actual finetune hyperparameters
+    # into every checkpoint, so a run is fully reproducible from the checkpoint
+    # alone (per the assignment's "log hyperparameters alongside checkpoints").
     config_dict = config.__dict__.copy()
+    config_dict["finetune_hparams"] = {
+        k: getattr(args, k) for k in (
+            "batch_size", "epochs", "max_len", "lr", "weight_decay",
+            "warmup_steps", "grad_clip", "eval_interval", "ckpt_interval",
+        )
+    }
     model = GPTLanguageModel(config).to(args.device)
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=args.lr, weight_decay=args.weight_decay, betas=(0.9, 0.95)
