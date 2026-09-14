@@ -43,16 +43,20 @@ LANG_CONFIG = {
         "tokenizer_model": "hindi/tokenizer/hindi_bpe.model",
         "combined_dir": "hindi/data/processed/combined",
         "bin_out_dir": "hindi/data/processed/bin",
-        # report/phase1_report.md sec.5: tokenizer-measured total across
-        # train+val+test combined -- an independent, already-computed figure
-        # to check this pipeline's output against.
-        "expected_total_tokens": 490_343_542,
+        # report/phase1_report.md sec.5's tokenizer-measured "Total tokens" --
+        # despite the ambiguous name, this is the TRAIN split's token count
+        # (it's the split the tokenizer trains on and the manual-fraction
+        # verification is computed over), not train+val+test summed. Confirmed
+        # empirically: dividing Phase 1's reported per-split char counts
+        # (sec.4) by the tokenizer's measured avg. chars/token (sec.6) lands
+        # within ~0.3% of each split's actual token count on a real run.
+        "expected_train_tokens": 490_343_542,
     },
     "nepali": {
         "tokenizer_model": "nepali/tokenizer/nepali_bpe.model",
         "combined_dir": "nepali/data/processed/combined",
         "bin_out_dir": "nepali/data/processed/bin",
-        "expected_total_tokens": 545_272_781,
+        "expected_train_tokens": 545_272_781,
     },
 }
 
@@ -217,10 +221,19 @@ def regenerate_combined_splits(processed_root: str, combined_out_dir: str) -> No
                     out_f.write(in_f.read())
 
 
-def verify_token_count(bin_out_dir: str, expected_total: int) -> None:
-    """Sanity-check the tokenized output against report/phase1_report.md's
-    independently-computed total token count, as a cheap integrity check that
+def verify_token_count(bin_out_dir: str, expected_train_tokens: int) -> None:
+    """Sanity-check the tokenized train split against report/phase1_report.md's
+    independently-computed train-token count, as a cheap integrity check that
     doesn't require re-tokenizing or checksumming the original Drive files.
+
+    Only train.bin is compared against expected_train_tokens -- that figure
+    (report/phase1_report.md sec.5) was computed over the train split alone,
+    not train+val+test summed, so comparing the full three-split sum against
+    it (as an earlier version of this function did) produces a false ~11%
+    "excess" warning on perfectly correctly-tokenized data (val+test are
+    genuinely additional tokens on top of a correctly-sized train split, not
+    an inflation of it). val/test counts are still printed for visibility,
+    just without an independent reference to check them against.
 
     Each token is one uint16 (2 bytes, see train/dataset.py's DTYPE), so a
     split's token count is just its .bin file size / 2 -- no need to load
@@ -233,24 +246,27 @@ def verify_token_count(bin_out_dir: str, expected_total: int) -> None:
     a hard failure, since some drift from re-tokenizing with the same model
     is expected to be near-zero but not necessarily bit-exact.
     """
-    total_tokens = 0
-    for split in ("train", "val", "test"):
+    def token_count(split: str) -> int:
         bin_path = os.path.join(bin_out_dir, f"{split}.bin")
-        if os.path.exists(bin_path):
-            total_tokens += os.path.getsize(bin_path) // 2
+        return os.path.getsize(bin_path) // 2 if os.path.exists(bin_path) else 0
 
-    diff_pct = 100 * (total_tokens - expected_total) / expected_total
+    train_tokens = token_count("train")
+    diff_pct = 100 * (train_tokens - expected_train_tokens) / expected_train_tokens
     print(
-        f"\nIntegrity check: {total_tokens:,} tokens tokenized "
-        f"vs {expected_total:,} expected from report/phase1_report.md ({diff_pct:+.2f}%)"
+        f"\nIntegrity check (train split): {train_tokens:,} tokens tokenized "
+        f"vs {expected_train_tokens:,} expected from report/phase1_report.md ({diff_pct:+.2f}%)"
     )
     if abs(diff_pct) > 2:
         print(
-            "WARNING: more than 2% off the expected total -- possible truncated download, "
-            "missing split, or duplicated content. Investigate before training on this data."
+            "WARNING: more than 2% off the expected train-split token count -- possible "
+            "truncated download, missing split, or duplicated content. Investigate before "
+            "spending GPU time training on this data."
         )
     else:
-        print("Within expected range -- data looks intact.")
+        print("Within expected range -- train split looks intact.")
+
+    for split in ("val", "test"):
+        print(f"  {split}: {token_count(split):,} tokens (no independent Phase 1 reference to compare against)")
 
 
 def main() -> None:
@@ -292,7 +308,7 @@ def main() -> None:
     )
 
     print(f"\ndone -- tokenized binaries in {cfg['bin_out_dir']}")
-    verify_token_count(cfg["bin_out_dir"], cfg["expected_total_tokens"])
+    verify_token_count(cfg["bin_out_dir"], cfg["expected_train_tokens"])
     print("\nNext: Kaggle notebook -> Save Version -> Save & Run All, so this output becomes a reusable Kaggle Dataset.")
 
 
