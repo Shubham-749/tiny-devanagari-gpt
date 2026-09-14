@@ -27,6 +27,7 @@ class GPTConfig:
     d_ff: int = 2048
     dropout: float = 0.1
     tie_weights: bool = True
+    use_pos_emb: bool = True  # False for the no-positional-embeddings bonus ablation
 
     @classmethod
     def from_json(cls, path: str) -> "GPTConfig":
@@ -181,7 +182,12 @@ class GPTLanguageModel(nn.Module):
         # ceiling on usable sequence length at inference, not just a
         # training-time batching convenience (sinusoidal/RoPE would extrapolate
         # further, at the cost of more complexity here).
-        self.pos_emb = nn.Embedding(config.context_length, config.d_model)
+        #
+        # config.use_pos_emb=False (the bonus ablation) skips this table
+        # entirely -- a true ablation with fewer parameters, not a zeroed-out
+        # one -- so the causal mask is the model's only remaining source of
+        # positional information.
+        self.pos_emb = nn.Embedding(config.context_length, config.d_model) if config.use_pos_emb else None
         self.emb_dropout = nn.Dropout(config.dropout)
 
         self.blocks = nn.ModuleList(TransformerBlock(config) for _ in range(config.n_layer))
@@ -237,8 +243,10 @@ class GPTLanguageModel(nn.Module):
             f"sequence length {T} exceeds context_length {self.config.context_length}"
         )
 
-        positions = torch.arange(T, device=idx.device)
-        x = self.token_emb(idx) + self.pos_emb(positions)  # (B, T, d_model)
+        x = self.token_emb(idx)  # (B, T, d_model)
+        if self.pos_emb is not None:
+            positions = torch.arange(T, device=idx.device)
+            x = x + self.pos_emb(positions)
         x = self.emb_dropout(x)
 
         for block in self.blocks:
