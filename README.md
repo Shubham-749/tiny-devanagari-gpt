@@ -71,8 +71,12 @@ for the full command sequence.
 Phase 3 (reasoning data generation, finetuning, accuracy eval, attention comparison): see
 [`report/phase3_report.md`](report/phase3_report.md) §9 for the full command sequence.
 
+Bonus ablation (no positional embeddings, Model H only): see [`report/bonus_report.md`](report/bonus_report.md) §4
+for the full command sequence.
+
 ## Phase status
 
 - [x] Phase 1 — Data collection & tokenizer construction (due 19 Aug 2026) — see [`report/phase1_report.md`](report/phase1_report.md)
 - [x] Phase 2 — Model implementation, pretraining, evaluation (due 5 Sep 2026, extended to 7 Sep 2026) — see [`report/phase2_report.md`](report/phase2_report.md)
 - [x] Phase 3 — Reasoning finetuning, attention analysis, final report (due 16 Sep 2026) — see [`report/phase3_report.md`](report/phase3_report.md)
+- [x] Bonus (optional) — No-positional-embeddings ablation on Model H — see [`report/bonus_report.md`](report/bonus_report.md)
