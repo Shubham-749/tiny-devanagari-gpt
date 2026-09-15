@@ -1,0 +1,16 @@
+{
+  "val": {
+    "cross_entropy_nats": 3.471373944692732,
+    "perplexity": 32.18092689802368,
+    "bits_per_byte": 0.5429206905652344,
+    "total_tokens_evaluated": 27428608,
+    "total_bytes": 253013278
+  },
+  "test": {
+    "cross_entropy_nats": 3.482356638676393,
+    "perplexity": 32.53630811970429,
+    "bits_per_byte": 0.5454100875515534,
+    "total_tokens_evaluated": 27224576,
+    "total_bytes": 250775869
+  }
+}
