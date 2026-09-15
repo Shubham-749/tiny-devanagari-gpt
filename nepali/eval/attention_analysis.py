@@ -101,8 +101,10 @@ def get_all_layer_attention(model: GPTLanguageModel, idx: torch.Tensor) -> list:
     to be -- this is eval-only code, allowed to be slower and more invasive.
     """
     B, T = idx.shape
-    positions = torch.arange(T, device=idx.device)
-    x = model.token_emb(idx) + model.pos_emb(positions)
+    x = model.token_emb(idx)
+    if model.pos_emb is not None:
+        positions = torch.arange(T, device=idx.device)
+        x = x + model.pos_emb(positions)
     x = model.emb_dropout(x)
 
     layer_attn = []
