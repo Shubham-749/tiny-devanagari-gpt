@@ -17,3 +17,9 @@ nepali/data/processed/*
 .DS_Store
 .venv/
 venv/
+
+# LaTeX build byproducts -- only the .tex source and compiled .pdf are committed
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc

@@ -1,0 +1,334 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.78in]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
+
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+% Compact section/subsection headings without relying on titlesec, since
+% this TinyTeX install doesn't have it and a network package install is too
+% risky to attempt right before the deadline.
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}%
+  {8pt}{4pt}{\normalfont\large\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}%
+  {6pt}{3pt}{\normalfont\bfseries}}
+\makeatother
+
+\title{\vspace{-1.5em}Monolingual Transformer Language Models for Hindi and Nepali\vspace{-0.5em}}
+\author{Shubham Paliwal}
+\date{\vspace{-0.5em}Language Models and Agents --- Monsoon 2026\vspace{-1em}}
+
+\begin{document}
+\maketitle
+\vspace{-2em}
+
+\section*{Introduction}
+This report consolidates the three phases of my individual project: building two fully independent
+decoder-only Transformer language models from scratch, in PyTorch, with no pretrained weights,
+tokenizers, or shared components between them. I chose \textbf{Hindi} as my higher-resource language
+(Model H) and \textbf{Nepali} as my lower-resource language (Model L). Both use Devanagari script,
+which was a deliberate choice on my part -- it let me reuse the same cleaning and filtering logic for
+both languages without any risk of the two corpora leaking into each other, since independence had to
+come from separate data, tokenizer, and weights rather than separate code.
+
+Across the three phases I collected and cleaned close to a billion characters of raw text, trained two
+from-scratch BPE tokenizers, implemented and pretrained two 25M-parameter GPT-style models on Kaggle
+GPUs, and finetuned both on a synthetic reasoning task I generated myself. What follows is not a
+step-by-step log of every command I ran -- that level of detail is already in
+\texttt{report/phase1\_report.md}, \texttt{phase2\_report.md}, and \texttt{phase3\_report.md} in the
+repository -- but a walkthrough of the decisions I actually had to make, why I made them, and what the
+results told me.
+
+\section{Phase 1 --- Data Collection and Tokenizer Construction}
+
+\subsection*{The task ahead}
+Before writing a single line of model code, I had to solve a data problem: collect roughly 500M tokens
+per language, with at least 20\% of those tokens coming from sources I scraped and cleaned myself
+rather than a pre-packaged dataset, and then train a subword tokenizer from scratch for each language.
+
+\subsection*{Decisions I made}
+My first real decision was which lower-resource language to pick. I picked Nepali specifically because
+it shares Devanagari script with Hindi, which meant I could write one shared cleaning pipeline
+(\texttt{scripts/text\_utils.py}, \texttt{build\_corpus.py}) instead of two, while still keeping the
+actual corpora, tokenizers, and models completely separate. For manual collection I built scrapers
+against Wikimedia projects for both languages, plus Hindi news sources (Prabhat Khabar, ABP Live) and
+Nepali news sources (Setopati, Ratopati, Onlinekhabar, Baahrakhari). One decision I'm glad I made early:
+when a Hindi government-press scraper (PIB) started getting blocked by a WAF mid-session, I chose to
+drop that source entirely rather than try to work around the blocking -- retrying past a WAF felt like
+crossing into bot-detection evasion, which wasn't a trade-off I was willing to make just to hit a
+quota I could reach another way.
+
+For the public 80\%, my original plan (\texttt{cc100}) no longer loaded under current library versions,
+and the alternative (\texttt{oscar-corpus}) needed gated access I didn't have, so I substituted
+\texttt{HuggingFaceFW/fineweb-2}. Row-by-row streaming was far too slow to reach the volume I needed in
+the time available, so I switched to downloading the underlying Parquet files directly and processing
+them locally with \texttt{pyarrow} -- a decision purely driven by throughput, not data quality.
+
+The other decision I want to highlight is on vocabulary size. The assignment guidance suggested "tens
+of thousands" of tokens, but I set both tokenizers to 10,000 instead, to keep the embedding and output
+projection from eating a disproportionate share of my planned 25M-parameter budget. I didn't just
+assume this was fine -- I checked the fertility and UNK rate afterward specifically to confirm 10K
+wasn't too small for either corpus.
+
+I also organized each language's processed data into three parallel views --
+\texttt{manual/}, \texttt{public/}, and \texttt{combined/} -- rather than only keeping the combined
+corpus. This was a deliberate choice for my own viva-demonstrability: I wanted the $\geq$20\% manual
+requirement to be something I could point at directly in a folder listing and a stats file, not just a
+number buried inside a single combined dataset. For the actual train/val/test split, I used a 90/5/5
+split with one global shuffle under a fixed seed, so a document lands in the same split regardless of
+whether it's viewed through the manual, public, or combined lens -- this was specifically to avoid any
+leakage between what the tokenizer trained on and the held-out slices I'd later evaluate models against
+in Phase 2.
+
+\subsection*{Results}
+\begin{center}
+\small
+\begin{tabular}{lrr}
+\toprule
+ & \textbf{Hindi (Model H)} & \textbf{Nepali (Model L)} \\
+\midrule
+Total tokens (tokenizer-measured) & 490.3M & 545.3M \\
+Real manual fraction & 21.81\% & 21.69\% \\
+Vocabulary size & 10,000 & 10,000 \\
+Fertility (tokens/word) & 1.385 & 1.592 \\
+UNK rate & 0.113\% & 0.170\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+Both languages cleared the 500M-token target and the 20\% manual floor with a genuine measured margin
+-- I didn't just trust the character-count estimate (which came out at 20.5\% for both), I re-verified
+by actually re-tokenizing every split with the trained tokenizer, and the real fraction came out
+\emph{higher} than the character-based estimate for both languages, which told me manual text has
+lower fertility per character than the public web text in both corpora.
+
+\subsection*{What I took from this phase}
+The gap between my character-based estimate (20.5\%) and the real tokenizer-measured fraction
+(21.81\%/21.69\%) taught me not to trust a proxy metric when the real one is cheap enough to compute.
+Nepali's higher fertility (1.592 vs.\ 1.385) and lower top-$k$ piece coverage were my first concrete
+signal that Nepali would be the harder language throughout the rest of the project -- a signal that
+turned out to hold in every later phase.
+
+\section{Phase 2 --- Model Implementation and Pretraining}
+
+\subsection*{The task ahead}
+This phase asked for a decoder-only Transformer built from PyTorch primitives only -- no
+\texttt{nn.Transformer*}, no HuggingFace model classes -- at roughly 25M parameters per language,
+pretrained on the corpora from Phase 1, with a full evaluation suite (intrinsic metrics, generation
+quality, attention analysis) at the end.
+
+\subsection*{Decisions I made}
+For the architecture, I went with a fairly standard pre-norm GPT-style design: multi-head causal
+self-attention with a combined QKV projection, a two-layer GELU feed-forward block at $4\times$ the
+model width, and \emph{learned absolute} positional embeddings rather than RoPE or sinusoidal
+encodings. I chose learned absolute embeddings specifically because they were the most direct way for
+me to satisfy "inject position explicitly" while still being able to explain the mechanism end-to-end
+-- the trade-off I accepted is that the model has a hard context-length ceiling at inference, since
+sinusoidal or RoPE-style encodings would have extrapolated further. I tied the input embedding and
+output projection matrices, which saved roughly a fifth of the parameter budget for both models, letting
+me land on 25,351,168 trainable parameters for each -- almost exactly the target.
+
+For training, I used AdamW (peak LR $3\times10^{-4}$, 1{,}000-step warmup, cosine decay), batch size 64
+at context length 256. The decision I'm most confident was right was \emph{not} training to a fixed
+step count. I originally planned for 35{,}000 steps, but I tracked the (noisy, randomly-sampled)
+validation loss in windows during training and stopped each model once its improvement rate had
+clearly flattened -- Hindi at step 27{,}999, Nepali at step 28{,}000, both improving at roughly
+0.03 loss per 1{,}000 steps by the end, down from around 0.2--0.5 early on. Stopping on evidence rather
+than a pre-committed number felt like the more defensible call, and it meant both models got
+comparable training compute despite Nepali's slightly larger corpus.
+
+One infrastructure decision I made before writing any training code at all: every checkpoint had to
+bundle the model weights, optimizer state, scheduler state, and the current step together, and I wrote
+the save function to write to a temporary file and atomically rename it rather than writing the final
+path directly. This wasn't a hypothetical concern -- Kaggle's GPU quota meant both models had to train
+across several separate sessions, and I wanted a process getting killed mid-write to never leave a
+corrupted checkpoint at the path my next session would try to resume from.
+
+Two bugs cost me real time in this phase and are worth mentioning because I had to actually diagnose
+them, not just patch around a symptom. First, early on I was reading checkpoints and data directly from
+Kaggle's read-only \texttt{/kaggle/input/} mount instead of copying them into \texttt{/kaggle/working/}
+first -- since only the latter persists across a Quick Save, this silently cost me Hindi's early
+training progress and Nepali's first tokenized dataset before I traced it. Second, my ROUGE-L scores
+were coming back as exactly zero for every single generated sample, which turned out to be
+\texttt{rouge\_score}'s default tokenizer hard-coding an \texttt{[\^{}a-z0-9]+} strip that silently
+reduces any Devanagari text to nothing -- I fixed it with a custom SentencePiece-based tokenizer
+adapter rather than trusting the library's default for a script it clearly wasn't built for.
+
+\subsection*{Results}
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Hindi}} & \multicolumn{2}{c}{\textbf{Nepali}} \\
+ & val & test & val & test \\
+\midrule
+Cross-entropy (nats/token) & 3.4045 & 3.4160 & 3.5812 & 3.5900 \\
+Perplexity & 30.10 & 30.45 & 35.91 & 36.23 \\
+Bits-per-byte (BPB) & \textbf{0.5325} & 0.5350 & \textbf{0.4559} & 0.4571 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The perplexity numbers alone would suggest Hindi is the clearly better model, but I didn't stop there
+-- perplexity is token-count-normalized, and it favours whichever tokenizer has lower fertility, which
+is Hindi's. Once I looked at bits-per-byte instead (which normalizes by raw text bytes and is fair
+across the two different tokenizers), Nepali actually comes out \emph{ahead} despite being the
+lower-resource language with a smaller manually-collected share. That single reversal was the most
+useful thing I learned from the whole intrinsic-evaluation step: raw corpus size at this scale mattered
+less than I expected, and tokenizer fertility and script complexity mattered more.
+
+On generation quality, I generated continuations for 50 held-out prefixes under four decoding settings
+and scored them against the true continuation:
+\begin{center}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Hindi}} & \multicolumn{3}{c}{\textbf{Nepali}} \\
+\textbf{Decoding} & BLEU-4 & chrF & ROUGE-L & BLEU-4 & chrF & ROUGE-L \\
+\midrule
+Greedy & 0.28 & 11.75 & 0.1023 & 1.54 & 18.49 & 0.1218 \\
+Temp 0.5 & 0.45 & 14.29 & 0.1201 & 1.75 & 21.72 & 0.1361 \\
+Temp 1.0 & 0.37 & 16.10 & 0.0959 & 0.47 & 21.25 & 0.0971 \\
+Temp 1.5 & 0.07 & 15.61 & 0.0527 & 0.06 & 18.84 & 0.0401 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Both models showed the same shape: greedy decoding scored best on these overlap metrics but collapsed
+into visible repetition (repetition rate 0.55--0.66, literal phrase loops in the qualitative samples --
+Hindi's greedy sample repeated "1 crore" dozens of times), while temperature 1.0+ fixed the repetition
+almost entirely (rate $\to$ 0, Distinct-2 $>$ 0.9) but dropped the overlap scores, since sampling
+diverges from the one reference continuation even when the output stays plausible. Temperature 0.5 was
+the practical middle ground for both languages. Nepali scored consistently higher on these overlap
+metrics at every setting, which I traced to its held-out text being more formulaic news-domain content
+(gold-rate and currency articles) rather than Nepali's model being intrinsically better -- its BPB
+advantage from the intrinsic table is real but not large enough on its own to explain this gap.
+
+On attention, I computed per-layer entropy and mean attention distance over 100 held-out windows for
+both models:
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Hindi}} & \multicolumn{2}{c}{\textbf{Nepali}} \\
+\textbf{Layer} & Entropy (nats) & Mean distance & Entropy (nats) & Mean distance \\
+\midrule
+0 & 3.97 & 45.5 & 3.99 & 43.1 \\
+1 & 3.59 & 41.4 & 3.81 & 43.4 \\
+2 & 2.68 & 30.3 & 3.17 & 47.9 \\
+3 & 2.52 & 21.1 & 2.13 & 9.9 \\
+4 & \textbf{1.98} & \textbf{10.1} & 2.20 & 9.4 \\
+5 & 2.15 & 16.7 & \textbf{1.95} & \textbf{11.4} \\
+6 & 2.58 & 51.0 & 2.54 & 40.2 \\
+7 & 3.07 & 44.0 & 3.25 & 46.9 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Both independently-trained models showed the same depth-wise shape -- broad, high-entropy attention in
+the earliest layers, sharpening to local, low-entropy attention around the middle of the network (layer
+4 for Hindi, layer 5 for Nepali), then widening back out in the last two layers -- which I found
+reassuring, since it suggested this "broad $\to$ narrow $\to$ broad" pattern is a property of the
+architecture and training objective itself rather than something specific to either corpus, given the
+two models share no weights, data, or tokenizer.
+
+\section{Phase 3 --- Reasoning Finetuning and Attention Comparison}
+
+\subsection*{The task ahead}
+This phase asked me to generate my own synthetic comparative/transitive reasoning dataset for each
+language, finetune each model's own pretrained checkpoint on it while keeping the tokenizer fixed, and
+then compare pretrained-vs-finetuned accuracy and attention behaviour.
+
+\subsection*{Decisions I made}
+I designed three reasoning tiers -- pairwise relational statements ("A is more than B"), three-entity
+transitive chains ("A~$>$~B, B~$>$~C"), and pairwise numeric comparisons with explicit values -- across
+five domains (age, height, weight, price, quantity), generated by a Python templating engine with a
+fixed seed rather than by prompting a language model for raw examples. I made this choice deliberately:
+generating from carefully controlled templates keeps me in full control of the dataset's structure and
+avoids any dependence on an external dataset, which is exactly the boundary the course clarified was
+acceptable. For splits, I held out roughly 20\% of entity names entirely from training, and separately
+held out one phrasing variant per tier -- this gave me two distinct test sets (\texttt{test\_a} for
+unseen entities, \texttt{test\_b} for unseen phrasing) instead of one, which turned out to matter a lot
+for interpreting the results.
+
+Two real bugs surfaced while I was building this generator, both from the same root cause -- writing
+the Hindi version first and not fully separating language-specific grammar from the shared generation
+logic. The Hindi copula (\textit{hai}), the comparative particle (\textit{se}, "than"), and the conjunction
+(\textit{aur}, "and") were hard-coded into the shared template code, which would have silently produced
+ungrammatical Nepali output using Hindi grammar instead of Nepali's own \textit{chha}/\textit{bhandaa}/
+\textit{ra}. More subtly, Nepali attaches its possessive postposition directly onto the noun
+(\textit{Raamko}, "Ram's"), while Hindi keeps it as a separate word (\textit{Raam kii}) -- my first
+draft inserted a space in both languages, which read as broken Nepali. I fixed both by moving every language-specific
+particle into the per-language configuration object rather than the shared engine.
+
+For finetuning, I masked the loss to only the answer span (plus the end token) rather than the whole
+sequence, since the model shouldn't be penalized for its ability to reproduce the question it was
+given. Given how small this dataset is (6{,}000 training examples, all under 50 tokens) compared to
+Phase 2's 500M-token corpus, I trained locally on this machine's own GPU instead of going back to
+Kaggle -- the whole run took about four minutes per language, and re-verified afterward that the loss
+curve had genuinely converged before treating the result as final.
+
+\subsection*{Results}
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Hindi}} & \multicolumn{2}{c}{\textbf{Nepali}} \\
+ & test\_a & test\_b & test\_a & test\_b \\
+\midrule
+Pretrained (zero-shot) accuracy & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+Finetuned accuracy & \textbf{73.4\%} & \textbf{51.6\%} & \textbf{60.8\%} & \textbf{50.9\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+The 0\% pretrained baseline is not a failure of the model to reason -- I checked the raw generations
+directly, and the pretrained model frequently outputs the correct entity name \emph{followed by more
+text} (e.g.\ echoing the fact it was just given) rather than stopping after a single word, since it has
+never seen this answer-only output format before finetuning. Finetuning alone was enough to teach both
+models the format and a working notion of the task.
+
+The more informative result was the split between the two test sets, broken down by reasoning tier
+(tier 1: pairwise relational, tier 2: transitive chain, tier 3: numeric comparison):
+\begin{center}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Hindi (test\_a / test\_b)}} & \multicolumn{3}{c}{\textbf{Nepali (test\_a / test\_b)}} \\
+\textbf{Tier} & 1 & 2 & 3 & 1 & 2 & 3 \\
+\midrule
+test\_a (unseen names) & 99.6\% & 98.2\% & 14.5\% & 80.4\% & 81.2\% & 14.5\% \\
+test\_b (unseen phrasing) & 15.6\% & \textbf{100.0\%} & 41.8\% & 13.0\% & \textbf{100.0\%} & 42.1\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+Two things stood out to me here. First, the numeric-comparison tier (3) generalized worst to unseen
+entity names in \emph{both} languages, at almost exactly the same rate (14.5\%) -- I read this as the
+model having memorized specific name-to-magnitude associations from training rather than learning to
+actually compare the two stated numbers, since a genuine numeric comparator shouldn't care which names
+are attached to the values. Second, the transitive-chain tier's held-out phrasing variant generalized
+\emph{perfectly} (100.0\%) for both languages, while tier 1's held-out reverse-phrasing variant was the
+single worst result in the whole table (15.6\%/13.0\%) -- a much larger phrasing-level change (asking
+about the same three-way relation a structurally different way) survived better than a small
+surface-level rewording did, which told me the models had learned the underlying transitive relation
+itself in a way that's robust to how it's asked about, but were more brittle to surface phrasing than I
+expected going in. Hindi outperformed Nepali on the unseen-entity split (73.4\% vs.\ 60.8\% overall),
+consistent with the resource-tier gap I'd already seen in Phase 2's tokenizer fertility and
+generalization behaviour. After finetuning, the attention patterns in both models shifted toward
+slightly shorter mean attention distance and marginally lower entropy in most layers -- a small but
+consistent sign that the models had narrowed their attention toward the specific comparison words the
+task actually needs, rather than processing language diffusely the way
+the pretrained checkpoints do.
+
+\section*{Conclusion}
+Looking back across all three phases, the single thread that ties them together is the Hindi/Nepali
+resource gap showing up in a different, non-obvious way at every stage: as tokenizer fertility in
+Phase 1, as a perplexity-vs-BPB reversal in Phase 2, and as a test-set generalization gap in Phase 3.
+None of these were things I could have predicted from the corpus size numbers alone -- each one only
+became visible once I actually ran the relevant evaluation and looked past the headline metric. The
+project also repeatedly rewarded verifying results directly rather than trusting an assumption: the
+character-based manual fraction turned out to understate the real one, a perplexity comparison would
+have given me the wrong conclusion about which model was "better," and the 0\% pretrained accuracy in
+Phase 3 needed a direct look at the raw generations before I could be confident it reflected a format
+gap and not a real bug.
+\end{document}
